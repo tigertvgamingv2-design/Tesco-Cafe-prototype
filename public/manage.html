@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Café Menu Editor</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+/* Layout: manager tool — top bar with Save / tabs / one working panel. Light and plain; colours match the kiosk. */
+:root{
+  --bg:#f2f4f7; --card:#fff; --line:#d9dfe6; --ink:#152033; --muted:#5f6b7a;
+  --primary:#0f4fa8; --go:#14935a; --warn:#c0392b; --amber:#b7791f;
+  --f-head:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --f-body:system-ui,"Segoe UI",Roboto,Arial,sans-serif;
+  --f-num:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px}
+[hidden]{display:none!important}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--primary);outline-offset:1px}
+h1,h2,h3{font-family:var(--f-head);margin:0;letter-spacing:.01em}
+.top{position:sticky;top:0;z-index:10;background:var(--ink);color:#fff;display:flex;align-items:center;gap:14px;padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));flex-wrap:wrap}
+.top h1{font-size:26px;text-transform:uppercase;letter-spacing:.05em}
+.top .sp{flex:1}
+.state{font-size:14px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border-radius:4px;padding:4px 9px;background:rgba(255,255,255,.15)}
+.state.dirty{background:var(--amber)}
+.state.ok{background:var(--go)}
+.btn{border:2px solid var(--line);background:var(--card);border-radius:8px;padding:8px 16px;font-weight:700}
+.btn.go{background:var(--go);border-color:var(--go);color:#fff}
+.btn.danger{color:var(--warn)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.top .btn{border-color:rgba(255,255,255,.35);background:transparent;color:#fff}
+.top .btn.go{background:var(--go);border-color:var(--go)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;padding:12px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
+.tab{border:2px solid var(--line);background:var(--card);border-radius:8px 8px 0 0;padding:10px 18px;font-family:var(--f-head);font-size:20px;font-weight:700}
+.tab[aria-selected="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+main{padding:0 max(16px,env(safe-area-inset-right,0px)) 60px max(16px,env(safe-area-inset-left,0px))}
+.panel{background:var(--card);border:2px solid var(--line);border-radius:0 10px 10px 10px;padding:18px;display:grid;gap:14px}
+.help{margin:0;color:var(--muted);max-width:70ch;line-height:1.45}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grow{flex:1 1 220px;min-width:0}
+input[type=text],input[type=search],input[type=password],select,textarea{border:2px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff;width:100%}
+textarea{min-height:110px;resize:vertical;line-height:1.4}
+label.f{display:grid;gap:4px;font-weight:600;font-size:14px;color:var(--muted)}
+label.f>span{text-transform:uppercase;letter-spacing:.06em}
+.chk{display:flex;gap:8px;align-items:center;font-weight:600}
+.chk input{width:20px;height:20px}
+/* items list */
+.list{display:grid;gap:6px}
+.it{display:grid;grid-template-columns:auto 1fr auto auto;gap:12px;align-items:center;border:2px solid var(--line);border-radius:10px;padding:8px 12px;background:#fff}
+.it.off{opacity:.55;background:var(--bg)}
+.it.sel{border-color:var(--primary)}
+.it .nm{font-weight:700;min-width:0}
+.it .nm small{display:block;font-weight:400;color:var(--muted);font-size:13px}
+.st{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border-radius:4px;padding:2px 7px;color:#fff}
+.st.boh{background:#2c63d6}.st.foh{background:#0d8c80}
+.badge{font-size:12px;font-weight:700;border:1px solid var(--line);border-radius:4px;padding:1px 6px;color:var(--muted)}
+.edit{border:2px solid var(--primary);border-radius:12px;padding:16px;display:grid;gap:12px;background:#f7faff}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.secChecks{display:flex;flex-wrap:wrap;gap:6px 14px}
+/* sections */
+.sec{border:2px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:10px;background:#fff}
+.sec.off{opacity:.6}
+.sec .head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.swatch{width:28px;height:28px;border-radius:7px;border:2px solid rgba(0,0,0,.1)}
+.secItems{display:flex;flex-wrap:wrap;gap:6px}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:16px;padding:3px 4px 3px 10px;background:var(--bg);font-size:14px}
+.pill button{border:0;background:none;padding:2px 6px;border-radius:10px}
+.pill button:hover{background:var(--line)}
+input[type=color]{width:46px;height:34px;padding:2px;border:2px solid var(--line);border-radius:6px;background:#fff}
+.btn.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.opts{display:grid;gap:6px;max-width:620px}
+.optHead,.optRow{display:grid;grid-template-columns:1fr 110px auto;gap:8px;align-items:center}
+.optHead span{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.optRow input[data-oprice]{font-family:var(--f-num);text-align:right}
+.opts>.btn{justify-self:start}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.tile{background:var(--bg);border-radius:10px;padding:12px 14px}
+.tile b{display:block;font-family:var(--f-num);font-size:26px}
+.tile span{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+h3.ch{font-size:22px;margin-top:8px}
+.chart{display:grid;grid-template-columns:auto 1fr;gap:8px;height:240px;padding-bottom:24px}
+.yax{display:flex;flex-direction:column;justify-content:space-between;font-family:var(--f-num);font-size:12px;color:var(--muted);text-align:right;margin-top:-6px;margin-bottom:-6px}
+.plot{display:flex;align-items:flex-end;gap:2px;border-bottom:1px solid var(--muted);background:linear-gradient(var(--line) 1px,transparent 1px) 0 0/100% 50%;min-width:0}
+.col{flex:1 1 0;min-width:3px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;position:relative;outline-offset:2px}
+.col i{display:block;background:var(--primary);border-radius:4px 4px 0 0}
+.col:hover i,.col:focus i{background:#0b3a7e}
+.xl{position:absolute;top:calc(100% + 4px);left:50%;transform:translateX(-50%);font-family:var(--f-num);font-size:11px;color:var(--muted);white-space:nowrap}
+.tip{position:fixed;z-index:40;background:var(--ink);color:#fff;border-radius:8px;padding:8px 10px;font-family:var(--f-num);font-size:13px;white-space:pre-line;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.2)}
+.tbl{width:100%;border-collapse:collapse;font-size:15px}
+.tbl th,.tbl td{text-align:right;padding:6px 10px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+details summary{cursor:pointer;font-weight:700;color:var(--primary);margin:4px 0}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 20px;border-radius:10px;font-weight:700;z-index:30;max-width:calc(100% - 32px);text-align:center}
+/* PIN screen */
+.gate{min-height:100vh;display:grid;place-items:center;padding:20px}
+.gate .box{background:var(--card);border-radius:16px;padding:28px;width:min(420px,100%);display:grid;gap:14px;box-shadow:0 10px 30px rgba(21,32,51,.1)}
+.gate h1{font-size:34px}
+.err{color:var(--warn);font-weight:700;margin:0;min-height:1.2em}
+@media (max-width:640px){.it{grid-template-columns:1fr auto}.it .st,.it .badge{display:none}}
+</style>
+</head>
+<body>
+
+<!-- PIN gate -->
+<section class="gate" id="gate">
+  <form class="box" id="gateForm" autocomplete="off">
+    <h1>Café menu editor</h1>
+    <p class="help" id="gateHelp">Enter the manager PIN to change the menu.</p>
+    <label class="f" for="pin1"><span id="pin1Label">Manager PIN</span><input id="pin1" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></label>
+    <label class="f" for="pin2" id="pin2Wrap" hidden><span>Type it again</span><input id="pin2" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></label>
+    <p class="err" id="gateErr"></p>
+    <button class="btn go" type="submit" id="gateBtn">Unlock</button>
+    <a href="./" class="help">← Back to the kitchen screens</a>
+  </form>
+</section>
+
+<!-- editor -->
+<div id="app" hidden>
+  <header class="top">
+    <h1>Menu editor</h1>
+    <span class="state ok" id="state">Saved</span>
+    <span class="sp"></span>
+    <a class="btn" href="order" target="_blank" rel="noopener">Open the kiosk ↗</a>
+    <button class="btn" id="bDiscard" disabled>Undo changes</button>
+    <button class="btn go" id="bSave" disabled>Save menu</button>
+  </header>
+  <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" data-t="sales" aria-selected="false">Sales</button>
+    <button class="tab" role="tab" data-t="items" aria-selected="true">Items</button>
+    <button class="tab" role="tab" data-t="prices" aria-selected="false">Prices</button>
+    <button class="tab" role="tab" data-t="sections" aria-selected="false">Sections</button>
+    <button class="tab" role="tab" data-t="options" aria-selected="false">Milk &amp; sides</button>
+    <button class="tab" role="tab" data-t="kids" aria-selected="false">Kids' meal deal</button>
+    <button class="tab" role="tab" data-t="kiosk" aria-selected="false">Kiosk</button>
+    <button class="tab" role="tab" data-t="pin" aria-selected="false">Manager PIN</button>
+  </nav>
+  <main><section class="panel" id="panel"></section></main>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(function(){
+const $=s=>document.getElementById(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let PIN='',M=null,saved='',tab='items',editing=null,q='';
+const ICONS=['sun','bap','avocado','sweet','toastie','burger','wrap','pot','bowl','potato','star','cup','teapot','snow','leaf'];
+let toastT;function toast(m){$('toast').textContent=m;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,3500)}
+const post=(u,b,h)=>fetch(u,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},h||{}),body:JSON.stringify(b)});
+
+// ---------- PIN gate ----------
+let pinSet=true;
+async function gate(){
+  try{const st=await (await fetch('api/pin',{cache:'no-store'})).json();pinSet=!!st.set}catch(e){$('gateErr').textContent="Can't reach the café server. Open this page through the server address, ending in /manage.";return}
+  if(!pinSet){$('gateHelp').textContent='No manager PIN has been set yet. Choose 4 to 8 numbers. It will also protect Setup, Out of stock and Clear service on the kitchen screens.';
+    $('pin1Label').textContent='New manager PIN';$('pin2Wrap').hidden=false;$('gateBtn').textContent='Save PIN and open editor'}
+  $('pin1').focus();
+}
+$('gateForm').onsubmit=async e=>{e.preventDefault();$('gateErr').textContent='';const a=$('pin1').value;
+  if(!/^\d{4,8}$/.test(a)){$('gateErr').textContent='The PIN is 4 to 8 numbers.';return}
+  try{
+    if(!pinSet){if(a!==$('pin2').value){$('gateErr').textContent="The two PINs don't match.";return}
+      const r=await post('api/pin/set',{pin:a});const j=await r.json().catch(()=>({}));if(!r.ok){$('gateErr').textContent=j.message||'Could not save the PIN.';return}}
+    else{const r=await post('api/pin/check',{pin:a});const j=await r.json().catch(()=>({}));if(!r.ok){$('gateErr').textContent=j.message||'Wrong PIN';$('pin1').value='';return}}
+    PIN=a;await load();$('gate').hidden=true;$('app').hidden=false;draw();
+  }catch(err){$('gateErr').textContent="Can't reach the café server."}
+};
+
+// ---------- load / save ----------
+async function load(){const m=await (await fetch('api/menu',{cache:'no-store'})).json();M=normalise(m);saved=JSON.stringify(M)}
+function normalise(m){
+  m=JSON.parse(JSON.stringify(m||{}));m.items=Array.isArray(m.items)?m.items:[];m.sections=Array.isArray(m.sections)?m.sections:[];
+  m.items.forEach(i=>{i.choices=Array.isArray(i.choices)?i.choices:[];i.on=i.on!==false;i.kidsMeal=!!i.kidsMeal;i.diet=i.diet||'';i.desc=i.desc||'';i.station=i.station==='foh'?'foh':'boh'});
+  m.sections.forEach(s=>{s.on=s.on!==false;if(s.items!=='VEG'&&!Array.isArray(s.items))s.items=[]});
+  if(!Array.isArray(m.optionLists))m.optionLists=[{id:'milk',name:'Milk',question:'Which milk would you like?',options:['Standard milk','Oat','Soya','Almond','Coconut'],defaultFirst:true},{id:'sides',name:'Side',question:'Choose a side',options:[],defaultFirst:false}];
+  m.optionLists.forEach(l=>{l.options=Array.isArray(l.options)?l.options:[];l.defaultFirst=!!l.defaultFirst;l.prices=(l.prices&&typeof l.prices==='object')?l.prices:{};
+    // tidy options that were saved with a price typed into the name
+    l.options=l.options.map(o=>{const s=splitOptionName(o);if(!s)return o;if(s.price>0)l.prices[s.name]=s.price;delete l.prices[o];return s.name});});
+  m.items.forEach(i=>{i.price=typeof i.price==='number'?i.price:null});
+  m.vatRate=typeof m.vatRate==='number'?m.vatRate:20;
+  m.items.forEach(i=>{i.lists=Array.isArray(i.lists)?i.lists.filter(id=>m.optionLists.some(l=>l.id===id)):[]});
+  m.kidsDeal=Object.assign({sides:[],veg:[],drinks:[]},m.kidsDeal||{});m.upsell=Object.assign({on:true,title:'Would you like a drink with that?'},m.upsell||{});
+  return m;
+}
+const dirty=()=>JSON.stringify(M)!==saved;
+function mark(){const d=dirty();$('state').textContent=d?'Unsaved changes':'Saved';$('state').className='state '+(d?'dirty':'ok');$('bSave').disabled=!d;$('bDiscard').disabled=!d}
+function check(){
+  const seen=new Set();
+  for(const i of M.items){const n=i.name.trim();if(!n)return 'Every item needs a name.';if(n.length>60)return `"${n.slice(0,20)}…" is too long.`;if(seen.has(n))return `"${n}" is on the menu twice.`;seen.add(n)}
+  return '';
+}
+$('bSave').onclick=async()=>{
+  M.items.forEach(i=>{i.name=i.name.trim();i.choices=i.choices.map(c=>c.split('|').map(x=>x.trim()).filter(Boolean).join('|')).filter(Boolean)});
+  const bad=check();if(bad){toast(bad);return}
+  $('bSave').disabled=true;
+  try{const r=await fetch('api/menu',{method:'PUT',headers:{'Content-Type':'application/json','x-manager-pin':PIN},body:JSON.stringify(M)});const j=await r.json().catch(()=>({}));
+    if(!r.ok){toast(j.message||'Could not save the menu.');mark();return}
+    saved=JSON.stringify(M);mark();toast('Saved. The kiosk and kitchen screens have the new menu now.');
+  }catch(e){toast("Can't reach the café server. Nothing was saved.");mark()}
+};
+$('bDiscard').onclick=()=>{if($('bDiscard').dataset.arm!=='1'){$('bDiscard').dataset.arm='1';$('bDiscard').textContent='Tap again to undo all';setTimeout(()=>{$('bDiscard').dataset.arm='';$('bDiscard').textContent='Undo changes'},3000);return}
+  $('bDiscard').dataset.arm='';$('bDiscard').textContent='Undo changes';M=JSON.parse(saved);editing=null;draw();toast('Changes undone')};
+addEventListener('beforeunload',e=>{if(M&&dirty()){e.preventDefault();e.returnValue=''}});
+
+// ---------- tabs ----------
+document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;tab=b.dataset.t;document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',t===b));draw()};
+function draw(){clearInterval(salesT);({sales:drawSales,items:drawItems,prices:drawPrices,sections:drawSections,options:drawOptions,kids:drawKids,kiosk:drawKiosk,pin:drawPin})[tab]();mark()}
+const P=()=>$('panel');
+
+// ---------- Items ----------
+const inSections=name=>M.sections.filter(s=>Array.isArray(s.items)&&s.items.includes(name)).map(s=>s.name);
+function drawItems(){
+  const list=M.items.map((it,i)=>({it,i})).filter(({it})=>!q||it.name.toLowerCase().includes(q.toLowerCase()));
+  P().innerHTML=`<div class="row"><input class="grow" type="search" id="iq" placeholder="Search items" value="${esc(q)}" aria-label="Search items"><button class="btn go" id="bAdd">+ Add item</button></div>
+    <p class="help">${M.items.length} items. Tap <b>Edit</b> to change an item. Switching an item <b>off</b> hides it from the kiosk without deleting it, which suits seasonal items.</p>
+    <div class="list">${list.map(({it,i})=>`<div class="it${it.on?'':' off'}${editing===i?' sel':''}">
+      <label class="chk" title="On the menu"><input type="checkbox" data-on="${i}" ${it.on?'checked':''} aria-label="${esc(it.name)} on the menu"></label>
+      <div class="nm">${esc(it.name)||'<i>(no name)</i>'}<small>${esc(inSections(it.name).join(' · ')||'Not in any section yet')}${it.kidsMeal?' · Kids’ meal deal':''}${it.lists.length?' · Asks: '+esc(it.lists.map(id=>(M.optionLists.find(l=>l.id===id)||{}).name).filter(Boolean).join(', ')):''}</small></div>
+      <span>${it.price!=null?`<b class="badge" style="color:var(--ink)">${gbp(it.price)}</b>`:'<span class="badge" style="color:var(--warn)">no price</span>'} <span class="st ${it.station}">${it.station==='boh'?'Kitchen':'Drinks'}</span> ${it.diet?`<span class="badge">${it.diet==='vg'?'Vegan':'Vegetarian'}</span>`:''}</span>
+      <button class="btn" data-edit="${i}">${editing===i?'Close':'Edit'}</button></div>
+      ${editing===i?itemEditor(it,i):''}`).join('')||'<p class="help">No items match.</p>'}</div>`;
+  $('iq').oninput=e=>{q=e.target.value;const p=e.target.selectionStart;drawItems();$('iq').focus();$('iq').setSelectionRange(p,p)};
+  $('bAdd').onclick=()=>{let n='New item',k=2;while(M.items.some(x=>x.name===n))n='New item '+k++;M.items.unshift({name:n,station:'boh',choices:[],diet:'',desc:'',on:false,kidsMeal:false,lists:[],price:null});editing=0;q='';draw();setTimeout(()=>{const el=$('eName');if(el){el.focus();el.select()}},30)};
+  P().onclick=e=>{const b=e.target.closest('[data-edit]');if(b){const i=+b.dataset.edit;editing=editing===i?null:i;draw();return}
+    const d=e.target.closest('[data-del]');if(d){const i=+d.dataset.del;if(d.dataset.arm!=='1'){d.dataset.arm='1';d.textContent='Tap again to delete';return}
+      const n=M.items[i].name;M.items.splice(i,1);M.sections.forEach(s=>{if(Array.isArray(s.items))s.items=s.items.filter(x=>x!==n)});editing=null;draw();toast(`${n} deleted. Save to update the kiosk.`)}};
+  P().onchange=e=>{const t=e.target;
+    if(t.dataset.on!=null){M.items[+t.dataset.on].on=t.checked;draw();return}
+    if(editing==null)return;const it=M.items[editing];
+    if(t.id==='eName'){const old=it.name,nw=t.value.trim();if(!nw){t.value=old;toast('An item needs a name.');return}
+      if(M.items.some((x,j)=>j!==editing&&x.name===nw)){t.value=old;toast(`There's already an item called ${nw}.`);return}
+      it.name=nw;M.sections.forEach(s=>{if(Array.isArray(s.items))s.items=s.items.map(x=>x===old?nw:x)});draw();return}
+    if(t.id==='eStation')it.station=t.value;
+    if(t.id==='ePrice'){const p=parsePrice(t.value);if(Number.isNaN(p)){toast('Type a price like 7.50');t.value=it.price!=null?it.price.toFixed(2):'';return}it.price=p}
+    if(t.id==='eDiet')it.diet=t.value;
+    if(t.id==='eDesc')it.desc=t.value;
+    if(t.id==='eChoices')it.choices=t.value.split('\n').map(l=>l.split(/[|,]/).map(x=>x.trim()).filter(Boolean).join('|')).filter(Boolean);
+    if(t.id==='eKids')it.kidsMeal=t.checked;
+    if(t.dataset.list!=null){const id=t.dataset.list;it.lists=t.checked?[...new Set([...it.lists,id])]:it.lists.filter(x=>x!==id)}
+    if(t.dataset.sec!=null){const s=M.sections[+t.dataset.sec];if(t.checked){if(!s.items.includes(it.name))s.items.push(it.name)}else s.items=s.items.filter(x=>x!==it.name)}
+    draw();
+  };
+}
+function itemEditor(it,i){
+  return `<div class="edit">
+    <div class="grid2">
+      <label class="f" for="eName"><span>Name</span><input id="eName" type="text" maxlength="60" value="${esc(it.name)}"></label>
+      <label class="f" for="eStation"><span>Made by</span><select id="eStation"><option value="boh" ${it.station==='boh'?'selected':''}>Kitchen (BOH screen)</option><option value="foh" ${it.station==='foh'?'selected':''}>Drinks counter (FOH screen)</option></select></label>
+      <label class="f" for="ePrice"><span>Price (£)</span><input id="ePrice" type="text" inputmode="decimal" value="${it.price!=null?it.price.toFixed(2):''}" placeholder="e.g. 7.50"></label>
+      <label class="f" for="eDiet"><span>Label</span><select id="eDiet"><option value="">None</option><option value="v" ${it.diet==='v'?'selected':''}>Vegetarian</option><option value="vg" ${it.diet==='vg'?'selected':''}>Vegan</option></select></label>
+    </div>
+    <label class="f" for="eDesc"><span>Description on the kiosk</span><input id="eDesc" type="text" maxlength="160" value="${esc(it.desc)}" placeholder="A short line customers read"></label>
+    <label class="f" for="eChoices"><span>Choices · one question per line, options separated by |</span><textarea id="eChoices" placeholder="Poached | Fried | Scrambled">${esc(it.choices.map(c=>c.split('|').join(' | ')).join('\n'))}</textarea></label>
+    <p class="help">Customers must pick one option from each line, for example egg style. Leave it empty if the item has no choices. Extras and sauces aren't offered.</p>
+    <div><b>Also ask the customer</b><div class="secChecks">${M.optionLists.map(l=>`<label class="chk"><input type="checkbox" data-list="${esc(l.id)}" ${it.lists.includes(l.id)?'checked':''}> ${esc(l.name)}${l.options.length?'':' <span class="badge">no options yet</span>'}</label>`).join('')||'<span class="help">No option lists yet. Add them in the Milk &amp; sides tab.</span>'}</div></div>
+    <label class="chk"><input type="checkbox" id="eKids" ${it.kidsMeal?'checked':''}> Kids' meal deal main (adds the side, veggie and drink steps from the Kids' meal deal tab)</label>
+    <div><b>Shows in these sections</b><div class="secChecks">${M.sections.map((s,j)=>s.items==='VEG'?`<span class="help">${esc(s.name)} (automatic for vegetarian and vegan food)</span>`:`<label class="chk"><input type="checkbox" data-sec="${j}" ${s.items.includes(it.name)?'checked':''}> ${esc(s.name)}</label>`).join('')}</div></div>
+    <p class="help">Photo: the kiosk looks for <b>images/${esc(slug(it.name))}.jpg</b>. If you rename an item, add its photo again with Add Photos.</p>
+    <div class="row"><button class="btn danger" data-del="${i}">Delete item</button></div>
+  </div>`;
+}
+const gbp=n=>'£'+(+n||0).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
+// "7.50", "£7.50", "7" → 7.5 ; "" → null ; anything else → NaN
+// Accepts 7.50, £7.50, +0.40, .40, 0.4, 40p. Empty → null. Anything else → NaN.
+function parsePrice(v){v=String(v||'').trim().replace(/[£+\s]/g,'');if(!v)return null;
+  const p=v.match(/^(\d{1,4})p$/i);if(p)return Math.round(+p[1])/100;
+  if(v.startsWith('.'))v='0'+v;if(!/^\d{1,3}(\.\d{1,2})?$/.test(v))return NaN;return Math.round(parseFloat(v)*100)/100}
+// An option saved with its price inside the name ("Oat 0.40", "Oat = 0.40", "Oat (+£0.40)", "Oat 40p") → name + price.
+function splitOptionName(o){const m=String(o).match(/^(.*?)[\s(=+\-–:]*£?\s*(\d{0,3}\.\d{1,2}|\d{1,3}p|\d{1,3})\)?\s*$/i);
+  if(!m||!m[1].trim()||!/[£=+.(p]|\s\d/.test(o.slice(m[1].length)))return null;const p=parsePrice(m[2]);return Number.isNaN(p)||p==null?null:{name:m[1].trim(),price:p}}
+// "Oat = 0.40" / "Oat +0.40" / "Oat £0.40" / "Oat"
+function parseOption(line){const m=line.match(/^(.*?)\s*(?:=|\+|£)\s*£?\s*(\d{1,3}(?:\.\d{1,2})?)\s*$/);return m&&m[1].trim()?{name:m[1].trim(),price:Math.round(parseFloat(m[2])*100)/100}:{name:line.trim(),price:0}}
+const slug=n=>String(n).toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+
+// ---------- Sales (managers only: staff screens never see prices or takings) ----------
+let salesT=0,SR={key:'today',from:'',to:''},lastSales=null;
+const ukDay=ms=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London'}).format(new Date(ms));
+// Weeks run Monday to Sunday.
+const addDays=(day,n)=>{const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+const mondayOf=day=>addDays(day,-((new Date(day+'T12:00:00Z').getUTCDay()+6)%7));
+function rangeFor(key){const n=Date.now(),D=86400000,today=ukDay(n),mon=mondayOf(today);
+  return {today:[today,today],yesterday:[ukDay(n-D),ukDay(n-D)],thisweek:[mon,today],lastweek:[addDays(mon,-7),addDays(mon,-1)],
+    '7d':[ukDay(n-6*D),today],'30d':[ukDay(n-29*D),today],'12m':[ukDay(n-364*D),today]}[key]}
+const RANGES=[['today','Today'],['yesterday','Yesterday'],['thisweek','This week'],['lastweek','Last week'],['7d','Last 7 days'],['30d','Last 30 days'],['12m','Last 12 months']];
+const niceMax=v=>{if(v<=0)return 0;const p=Math.pow(10,Math.floor(Math.log10(v)));for(const m of [1,2,2.5,5,10])if(m*p>=v)return m*p;return 10*p};
+const fmtDay=d=>new Date(d+'T12:00:00Z').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
+const fmtMonth=m=>new Date(m+'-15T12:00:00Z').toLocaleDateString('en-GB',{month:'short',year:'numeric',timeZone:'UTC'});
+// One-series column chart (gross sales). Hover or focus a column for gross, net and orders.
+function colChart(rows,every){
+  const top=niceMax(Math.max(0,...rows.map(r=>r.v)));
+  return `<div class="chart"><div class="yax"><span>${gbp(top)}</span><span>${gbp(top/2)}</span><span>£0</span></div>
+    <div class="plot">${rows.map((r,i)=>`<div class="col" tabindex="0" data-tip="${esc(r.tip)}" aria-label="${esc(r.tip.replace(/\n/g,', '))}"><i style="height:${top?Math.max(r.v>0?1.5:0,r.v/top*100):0}%"></i>${i%every===0?`<span class="xl">${esc(r.x)}</span>`:''}</div>`).join('')}</div></div>`;
+}
+async function drawSales(){
+  P().oninput=null;P().onchange=null;
+  if(!P().querySelector('#salesBox')){
+    P().innerHTML=`<div class="row" id="srange">${RANGES.map(([k,l])=>`<button class="btn${SR.key===k?' on':''}" data-r="${k}">${l}</button>`).join('')}
+      <span class="row" style="gap:6px"><input type="date" id="sFrom" aria-label="From" style="width:auto" value="${esc(SR.from)}"> to <input type="date" id="sTo" aria-label="To" style="width:auto" value="${esc(SR.to)}"><button class="btn${SR.key==='custom'?' on':''}" data-r="custom">Show</button></span>
+      <span class="grow"></span><button class="btn" id="bCsv">Download CSV</button></div>
+      <div id="salesBox"><p class="help">Loading sales…</p></div><div class="tip" id="tip" hidden></div>`;
+    P().onclick=e=>{const b=e.target.closest('[data-r]');
+      if(b){const k=b.dataset.r;if(k==='custom'){const f=$('sFrom').value,t=$('sTo').value;if(!f||!t){toast('Choose both dates first');return}SR={key:'custom',from:f<=t?f:t,to:f<=t?t:f}}else SR.key=k;
+        P().querySelectorAll('[data-r]').forEach(x=>x.classList.toggle('on',x.dataset.r===SR.key));drawSales();return}
+      if(e.target.closest('#bCsv'))downloadCsv();if(e.target.closest('#bSalesRefresh'))drawSales()};
+    const show=el=>{const tip=$('tip');if(!tip)return;const r=el.getBoundingClientRect();tip.textContent=el.dataset.tip;tip.hidden=false;
+      tip.style.left=Math.min(innerWidth-tip.offsetWidth-8,Math.max(8,r.left+r.width/2-tip.offsetWidth/2))+'px';tip.style.top=Math.max(8,r.top-tip.offsetHeight-8)+'px'};
+    if(!P().__tips){P().__tips=1;
+    P().addEventListener('mouseover',e=>{const c=e.target.closest('.col');if(c)show(c)});P().addEventListener('focusin',e=>{const c=e.target.closest('.col');if(c)show(c)});
+    P().addEventListener('mouseout',e=>{if(e.target.closest('.col'))$('tip')&&($('tip').hidden=true)});P().addEventListener('focusout',()=>{$('tip')&&($('tip').hidden=true)});}
+  }
+  const [from,to]=SR.key==='custom'?[SR.from,SR.to]:rangeFor(SR.key);
+  let d;try{const r=await fetch(`api/sales?from=${from}&to=${to}`,{headers:{'x-manager-pin':PIN},cache:'no-store'});d=await r.json();if(!r.ok)throw new Error(d.message||'')}
+  catch(e){const b=$('salesBox');if(b)b.innerHTML=`<p class="err">Couldn't load sales. ${esc(e.message||"Can't reach the café server.")}</p><button class="btn" id="bSalesRefresh">Try again</button>`;return}
+  if(tab!=='sales')return;lastSales=d;
+  const multi=d.days.length>1,tile=(v,l)=>`<div class="tile"><b>${v}</b><span>${l}</span></div>`;
+  // hours: show the opening-hours window plus any hour that had sales
+  const sold=d.hours.filter(h=>h.orders),lo=Math.min(7,...sold.map(h=>h.hour)),hi=Math.max(19,...sold.map(h=>h.hour));
+  const hrs=d.hours.filter(h=>h.hour>=lo&&h.hour<=hi),hh=h=>String(h).padStart(2,'0')+':00';
+  const hourRows=hrs.map(h=>({x:hh(h.hour),v:h.gross,tip:`${hh(h.hour)}–${hh(h.hour+1)}\nGross ${gbp(h.gross)}\nNet ${gbp(h.net)}\n${h.orders} order${h.orders===1?'':'s'}${multi?`\nAverage per trading day ${gbp(h.avgPerDay)}`:''}`}));
+  // breakdowns: by day (up to 2 months), by week Monday–Sunday (over a week), by month (over 2 months)
+  const periods=[];
+  const group=(keyOf,labelOf,shortOf)=>{const mm={};d.days.forEach(x=>{const k=keyOf(x.day);const m=mm[k]=mm[k]||{k,x:shortOf(k),label:labelOf(k),v:0,net:0,orders:0,days:0};m.v+=x.gross;m.net+=x.net;m.orders+=x.orders;m.days++});
+    return Object.values(mm).map(r=>{r.v=Math.round(r.v*100)/100;r.net=Math.round(r.net*100)/100;r.tip=`${r.label}\nGross ${gbp(r.v)}\nNet ${gbp(r.net)}\n${r.orders} order${r.orders===1?'':'s'}`;return r})};
+  if(multi&&d.days.length<=62)periods.push({title:'By day',col:'Day',rows:group(k=>k,fmtDay,k=>fmtDay(k).replace(/^\w+ /,''))});
+  if(d.days.length>7){const wk=group(mondayOf,k=>`Week of Mon ${fmtDay(k).replace(/^\w+ /,'')} – Sun ${fmtDay(addDays(k,6)).replace(/^\w+ /,'')}`,k=>fmtDay(k).replace(/^\w+ /,''));
+    wk.forEach(r=>{if(r.days<7){r.label+=` (${r.days} day${r.days>1?'s':''} in range)`;r.tip=r.tip.replace(/^[^\n]*/,r.label)}});periods.push({title:'By week (Monday to Sunday)',col:'Week',rows:wk})}
+  if(d.days.length>62)periods.push({title:'By month',col:'Month',rows:group(k=>k.slice(0,7),fmtMonth,fmtMonth)});
+  const label=SR.key==='custom'?`${fmtDay(from)} to ${fmtDay(to)}`:(RANGES.find(r=>r[0]===SR.key)||[])[1];
+  $('salesBox').innerHTML=`<p class="help"><b>${esc(label)}</b>${multi?` · ${fmtDay(from)} to ${fmtDay(to)}`:` · ${fmtDay(from)}`}. Gross is what customers were asked to pay in cash for kiosk orders. Net is gross without VAT at ${d.vatRate}% (set the rate in the Prices tab). Hours are UK time. Sales are kept for 400 days.</p>
+    <div class="tiles">${tile(gbp(d.gross),'Gross sales')}${tile(gbp(d.net),'Net sales (ex VAT)')}${tile(gbp(d.vat),'VAT')}${tile(d.orders,'Orders')}${tile(gbp(d.average),'Average order (gross)')}${multi?tile(d.tradingDays,'Days with sales'):''}</div>
+    ${d.orders?`<h3 class="ch">Gross sales by hour${multi?' (all days added together)':''}</h3>${colChart(hourRows,1)}
+    <details><summary>Hourly table</summary><table class="tbl"><thead><tr><th>Hour</th><th>Orders</th><th>Gross</th><th>Net</th>${multi?'<th>Avg gross per day</th>':''}</tr></thead><tbody>${hrs.map(h=>`<tr><td>${hh(h.hour)}–${hh(h.hour+1)}</td><td>${h.orders}</td><td>${gbp(h.gross)}</td><td>${gbp(h.net)}</td>${multi?`<td>${gbp(h.avgPerDay)}</td>`:''}</tr>`).join('')}</tbody></table></details>
+    ${periods.map(p=>`<h3 class="ch">Gross sales ${p.title.replace(/^By/,'by')}</h3>${colChart(p.rows,p.rows.length>20?Math.ceil(p.rows.length/12):1)}
+    <details${p.col==='Week'?' open':''}><summary>${p.title} table</summary><table class="tbl"><thead><tr><th>${p.col}</th><th>Orders</th><th>Gross</th><th>Net</th></tr></thead><tbody>${p.rows.map(r=>`<tr><td>${esc(r.label)}</td><td>${r.orders}</td><td>${gbp(r.v)}</td><td>${gbp(r.net)}</td></tr>`).join('')}</tbody></table></details>`).join('')}
+    <h3 class="ch">Items sold</h3><table class="tbl"><thead><tr><th>Item</th><th>Qty</th><th>Gross</th><th>Net</th></tr></thead><tbody>${d.items.map(x=>`<tr><td>${esc(x.name)}</td><td>${x.qty}</td><td>${gbp(x.gross)}</td><td>${gbp(x.net)}</td></tr>`).join('')}</tbody></table>`
+    :`<p class="help" style="font-size:18px">No kiosk sales in this period.</p>`}`;
+  clearInterval(salesT);if(SR.key==='today')salesT=setInterval(()=>{if(tab==='sales'&&!document.hidden)drawSales()},30000);
+}
+function downloadCsv(){
+  const d=lastSales;if(!d){toast('Load some sales first');return}
+  const q=v=>/[",\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':String(v);
+  const rows=[['Section','Period','Orders','Gross (£)','Net (£)','VAT (£)']];
+  rows.push(['Total',`${d.from} to ${d.to}`,d.orders,d.gross,d.net,d.vat]);
+  d.days.forEach(x=>rows.push(['Day',x.day,x.orders,x.gross,x.net,Math.round((x.gross-x.net)*100)/100]));
+  d.hours.forEach(h=>rows.push(['Hour (all days)',String(h.hour).padStart(2,'0')+':00',h.orders,h.gross,h.net,Math.round((h.gross-h.net)*100)/100]));
+  d.items.forEach(x=>rows.push(['Item',x.name,x.qty,x.gross,x.net,Math.round((x.gross-x.net)*100)/100]));
+  const blob=new Blob([rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`cafe-sales_${d.from}_to_${d.to}.csv`;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+}
+
+// ---------- Prices (every item on one screen) ----------
+function drawPrices(){
+  const missing=M.items.filter(i=>i.on&&i.price==null).length;
+  const block=(title,list)=>`<h3 style="font-size:22px;margin-top:6px">${title}</h3><div class="list">${list.map(({it,i})=>`<div class="it${it.on?'':' off'}" style="grid-template-columns:1fr auto">
+      <div class="nm">${esc(it.name)}<small>${it.on?'':'Off the menu · '}${esc(inSections(it.name).join(' · '))}</small></div>
+      <label class="row" style="gap:6px">£<input type="text" inputmode="decimal" data-price="${i}" value="${it.price!=null?it.price.toFixed(2):''}" placeholder="0.00" aria-label="Price of ${esc(it.name)}" style="width:110px;font-family:var(--f-num);text-align:right"></label></div>`).join('')}</div>`;
+  const all=M.items.map((it,i)=>({it,i}));
+  P().innerHTML=`<p class="help">Type each price and press Tab to move to the next one. Then press <b>Save menu</b>. Customers pay these at the counter in cash. ${missing?`<b style="color:var(--warn)">${missing} item${missing>1?'s':''} on the menu still ${missing>1?'have':'has'} no price</b>. The kiosk shows no price for ${missing>1?'them':'it'} and tells customers to pay for ${missing>1?'them':'it'} at the counter.`:'Every item on the menu has a price.'}</p>
+    <p class="help">Extra charges for options, like oat milk or a side, are set in the <b>Milk &amp; sides</b> tab.</p>
+    <label class="row" style="gap:8px;font-weight:600">Prices include VAT at <input type="text" inputmode="decimal" id="vatRate" value="${M.vatRate}" style="width:70px;font-family:var(--f-num);text-align:right" aria-label="VAT rate"> % <span class="help" style="font-weight:400">(used to work out net sales)</span></label>
+    ${block('Food (kitchen)',all.filter(x=>x.it.station==='boh'))}${block('Drinks',all.filter(x=>x.it.station==='foh'))}`;
+  P().oninput=null;P().onclick=null;
+  P().onchange=e=>{const t=e.target;
+    if(t.id==='vatRate'){const v=parseFloat(String(t.value).replace('%',''));if(!(v>=0&&v<=50)){toast('Type a VAT rate between 0 and 50');t.value=M.vatRate;return}M.vatRate=Math.round(v*100)/100;t.value=M.vatRate;mark();return}
+    if(t.dataset.price==null)return;const it=M.items[+t.dataset.price],p=parsePrice(t.value);
+    if(Number.isNaN(p)){toast('Type a price like 7.50');t.value=it.price!=null?it.price.toFixed(2):'';return}
+    it.price=p;t.value=p!=null?p.toFixed(2):'';mark()};
+}
+
+// ---------- Sections ----------
+function drawSections(){
+  P().innerHTML=`<div class="row"><p class="help grow">Sections are the buttons down the side of the kiosk, in this order. Items appear in the order listed. An item can be in more than one section.</p><button class="btn go" id="bAddSec">+ Add section</button></div>
+    ${M.sections.map((s,i)=>`<div class="sec${s.on?'':' off'}">
+      <div class="head"><span class="swatch" style="background:${esc(s.colour||'#2c63d6')}"></span>
+        <input type="text" data-k="name" data-s="${i}" value="${esc(s.name)}" aria-label="Section name" style="max-width:260px;font-weight:700">
+        <label class="chk"><input type="checkbox" data-k="on" data-s="${i}" ${s.on?'checked':''}> Showing</label>
+        <span class="row" style="margin-left:auto"><button class="btn" data-up="${i}" aria-label="Move up">↑</button><button class="btn" data-down="${i}" aria-label="Move down">↓</button><button class="btn danger" data-delsec="${i}">Delete</button></span></div>
+      <div class="grid2">
+        <label class="f"><span>Group heading</span><input type="text" data-k="group" data-s="${i}" value="${esc(s.group)}"></label>
+        <label class="f"><span>Subtitle</span><input type="text" data-k="sub" data-s="${i}" value="${esc(s.sub)}"></label>
+        <label class="f"><span>Colour and icon</span><span class="row"><input type="color" data-k="colour" data-s="${i}" value="${esc(s.colour||'#2c63d6')}" aria-label="Colour"><select data-k="icon" data-s="${i}" aria-label="Icon" style="width:auto">${ICONS.map(x=>`<option ${x===s.icon?'selected':''}>${x}</option>`).join('')}</select></span></label>
+      </div>
+      ${s.items==='VEG'?'<p class="help">Fills itself with every vegetarian and vegan food item.</p>':`<div class="secItems">${s.items.map((n,k)=>`<span class="pill">${esc(n)}${M.items.find(x=>x.name===n&&!x.on)?' <i class="badge">off</i>':''}<button data-left="${i}:${k}" aria-label="Move ${esc(n)} earlier">◀</button><button data-rm="${i}:${k}" aria-label="Remove ${esc(n)}">✕</button></span>`).join('')||'<span class="help">No items yet.</span>'}</div>
+      <select data-addto="${i}" aria-label="Add an item to ${esc(s.name)}" style="max-width:340px"><option value="">+ Add an item to this section…</option>${M.items.filter(x=>!s.items.includes(x.name)).map(x=>`<option>${esc(x.name)}</option>`).join('')}</select>`}
+    </div>`).join('')}`;
+  $('bAddSec').onclick=()=>{M.sections.push({name:'New section',group:'',colour:'#2c63d6',icon:'star',sub:'',items:[],on:true});draw();window.scrollTo(0,document.body.scrollHeight)};
+  P().onchange=e=>{const t=e.target;
+    if(t.dataset.addto!=null&&t.value){M.sections[+t.dataset.addto].items.push(t.value);draw();return}
+    if(t.dataset.s==null)return;const s=M.sections[+t.dataset.s],k=t.dataset.k;
+    s[k]=k==='on'?t.checked:t.value;if(k==='name'&&!s.name.trim())s.name='Section';draw()};
+  P().onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+    if(d.up!=null){const i=+d.up;if(i>0)[M.sections[i-1],M.sections[i]]=[M.sections[i],M.sections[i-1]];draw()}
+    else if(d.down!=null){const i=+d.down;if(i<M.sections.length-1)[M.sections[i+1],M.sections[i]]=[M.sections[i],M.sections[i+1]];draw()}
+    else if(d.rm){const [i,k]=d.rm.split(':').map(Number);M.sections[i].items.splice(k,1);draw()}
+    else if(d.left){const [i,k]=d.left.split(':').map(Number);const a=M.sections[i].items;if(k>0)[a[k-1],a[k]]=[a[k],a[k-1]];draw()}
+    else if(d.delsec!=null){if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Tap again';return}M.sections.splice(+d.delsec,1);draw()}};
+}
+
+// ---------- Milk & sides (option lists) ----------
+function redrawOptions(){const open=[...P().querySelectorAll('details')].map(d=>d.open);draw();P().querySelectorAll('details').forEach((d,k)=>d.open=!!open[k])}
+function drawOptions(){
+  P().innerHTML=`<div class="row"><p class="help grow">Option lists are extra questions the kiosk asks for the items you tick, for example which milk in a latte, or which side with a main. If <b>the first option is the default</b>, it's already selected, so customers only tap if they want something different, and the kitchen ticket only shows a line when it's changed (for example "Milk: Oat"). Otherwise customers must pick one. To charge extra for an option, type it in the <b>Extra £</b> box next to it, for example <b>0.40</b>. Leave it empty if it's free.</p><button class="btn go" id="bAddList">+ Add list</button></div>
+    ${M.optionLists.map((l,i)=>{const users=M.items.filter(x=>x.lists.includes(l.id));return `<div class="sec">
+      <div class="head"><input type="text" data-lk="name" data-l="${i}" value="${esc(l.name)}" aria-label="List name" style="max-width:220px;font-weight:700">
+        <span class="help">Asked for ${users.length} item${users.length===1?'':'s'}</span>
+        <span class="row" style="margin-left:auto"><button class="btn danger" data-dellist="${i}">Delete list</button></span></div>
+      <div class="grid2">
+        <label class="f"><span>Question customers see</span><input type="text" data-lk="question" data-l="${i}" maxlength="60" value="${esc(l.question||'')}"></label>
+      </div>
+      <div class="opts"><div class="optHead"><span>Option</span><span>Extra £</span><span></span></div>
+        ${l.options.map((o,j)=>`<div class="optRow">
+          <input type="text" data-oname="${i}:${j}" value="${esc(o)}" maxlength="40" aria-label="Option name">
+          <input type="text" inputmode="decimal" data-oprice="${i}:${j}" value="${l.prices[o]?l.prices[o].toFixed(2):''}" placeholder="free" aria-label="Extra charge for ${esc(o)}">
+          <span class="row" style="gap:4px;flex-wrap:nowrap">${j===0&&l.defaultFirst?'<span class="badge">default</span>':''}<button class="btn" data-oup="${i}:${j}" aria-label="Move ${esc(o)} up" ${j?'':'disabled'}>↑</button><button class="btn danger" data-odel="${i}:${j}" aria-label="Remove ${esc(o)}">✕</button></span>
+        </div>`).join('')||'<p class="help">No options yet.</p>'}
+        <button class="btn" data-oadd="${i}">+ Add option</button></div>
+      <label class="chk"><input type="checkbox" data-lk="defaultFirst" data-l="${i}" ${l.defaultFirst?'checked':''}> The first option is the default (customers can leave it)</label>
+      <details><summary><b>Ask it for these items</b> (${users.length} ticked)</summary>
+        <div class="secChecks" style="margin-top:8px">${M.items.map((x,j)=>`<label class="chk"><input type="checkbox" data-li="${i}:${j}" ${x.lists.includes(l.id)?'checked':''}> ${esc(x.name)}</label>`).join('')}</div></details>
+    </div>`}).join('')||'<p class="help">No option lists yet.</p>'}`;
+  $('bAddList').onclick=()=>{let k=1,id='list-1';while(M.optionLists.some(l=>l.id===id))id='list-'+(++k);M.optionLists.push({id,name:'New list',question:'Choose one',options:[],defaultFirst:false});draw();window.scrollTo(0,document.body.scrollHeight)};
+  P().oninput=null;
+  P().onchange=e=>{const t=e.target;
+    if(t.dataset.li){const [i,j]=t.dataset.li.split(':').map(Number),id=M.optionLists[i].id,it=M.items[j];it.lists=t.checked?[...new Set([...it.lists,id])]:it.lists.filter(x=>x!==id);
+      const open=[...P().querySelectorAll('details')].map(d=>d.open);draw();P().querySelectorAll('details').forEach((d,k)=>d.open=!!open[k]);return}
+    if(t.dataset.oname){const [i,j]=t.dataset.oname.split(':').map(Number),l=M.optionLists[i],old=l.options[j];
+      let nw=t.value.trim();const s=splitOptionName(nw);if(s){nw=s.name;if(s.price>0)l.prices[nw]=s.price}
+      if(!nw){t.value=old;toast('An option needs a name. Use ✕ to remove it.');return}
+      if(l.options.some((x,k)=>k!==j&&x===nw)){t.value=old;toast(`${nw} is already in this list.`);return}
+      l.options[j]=nw;if(old!==nw&&l.prices[old]!=null&&l.prices[nw]==null)l.prices[nw]=l.prices[old];if(old!==nw)delete l.prices[old];redrawOptions();return}
+    if(t.dataset.oprice){const [i,j]=t.dataset.oprice.split(':').map(Number),l=M.optionLists[i],o=l.options[j],p=parsePrice(t.value);
+      if(Number.isNaN(p)||p>100){toast('Type the extra charge like 0.40 (or leave it empty if free)');t.value=l.prices[o]?l.prices[o].toFixed(2):'';return}
+      if(p)l.prices[o]=p;else delete l.prices[o];t.value=p?p.toFixed(2):'';mark();return}
+    if(t.dataset.l==null)return;const l=M.optionLists[+t.dataset.l],k=t.dataset.lk;
+    if(k==='defaultFirst')l.defaultFirst=t.checked;
+    else if(k==='name')l.name=t.value.trim()||'List';
+    else l[k]=t.value;
+    const open=[...P().querySelectorAll('details')].map(d=>d.open);draw();P().querySelectorAll('details').forEach((d,k)=>d.open=!!open[k])};
+  P().onclick=e=>{
+    const oa=e.target.closest('[data-oadd]');if(oa){const l=M.optionLists[+oa.dataset.oadd];if(l.options.length>=30){toast('30 options at most');return}
+      let n='New option',k=2;while(l.options.includes(n))n='New option '+k++;l.options.push(n);redrawOptions();
+      const box=[...P().querySelectorAll('[data-oname^="'+oa.dataset.oadd+':"]')].pop();if(box){box.focus();box.select()}return}
+    const ou=e.target.closest('[data-oup]');if(ou){const [i,j]=ou.dataset.oup.split(':').map(Number),a=M.optionLists[i].options;if(j>0)[a[j-1],a[j]]=[a[j],a[j-1]];redrawOptions();return}
+    const od=e.target.closest('[data-odel]');if(od){const [i,j]=od.dataset.odel.split(':').map(Number),l=M.optionLists[i];delete l.prices[l.options[j]];l.options.splice(j,1);redrawOptions();return}
+    const b=e.target.closest('[data-dellist]');if(!b)return;
+    if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Tap again to delete';return}
+    const id=M.optionLists[+b.dataset.dellist].id;M.optionLists.splice(+b.dataset.dellist,1);M.items.forEach(x=>x.lists=x.lists.filter(y=>y!==id));draw()};
+}
+
+// ---------- Kids' meal deal ----------
+function drawKids(){
+  const kd=M.kidsDeal,mains=M.items.filter(i=>i.kidsMeal).map(i=>i.name);
+  P().innerHTML=`<p class="help">When a customer picks a kids' meal deal main, the kiosk asks them to choose from these lists. Put one option per line. Leave a list empty to skip that step. The side and veggie go on the kitchen ticket, and the drink goes to the drinks screen.</p>
+    <p class="help"><b>Kids' meal deal mains:</b> ${esc(mains.join(', ')||'none yet. Tick "Kids\' meal deal main" on items in the Items tab.')}</p>
+    <div class="grid2">
+      <label class="f" for="kSides"><span>Sides</span><textarea id="kSides" placeholder="One per line">${esc(kd.sides.join('\n'))}</textarea></label>
+      <label class="f" for="kVeg"><span>Veggies</span><textarea id="kVeg" placeholder="One per line">${esc(kd.veg.join('\n'))}</textarea></label>
+      <label class="f" for="kDrinks"><span>Drinks</span><textarea id="kDrinks" placeholder="One per line">${esc(kd.drinks.join('\n'))}</textarea></label>
+    </div>`;
+  const lines=v=>v.split('\n').map(x=>x.trim()).filter(Boolean).slice(0,20);
+  P().oninput=e=>{const t=e.target;if(t.id==='kSides')kd.sides=lines(t.value);if(t.id==='kVeg')kd.veg=lines(t.value);if(t.id==='kDrinks')kd.drinks=lines(t.value);mark()};
+  P().onchange=null;P().onclick=null;
+}
+
+// ---------- Kiosk ----------
+function drawKiosk(){
+  P().innerHTML=`<label class="chk"><input type="checkbox" id="uOn" ${M.upsell.on?'checked':''}> Offer a drink when someone orders food without one</label>
+    <label class="f" for="uTitle"><span>Question customers see</span><input id="uTitle" type="text" maxlength="60" value="${esc(M.upsell.title)}"></label>
+    <p class="help">It's asked once per order, just before the order review, and shows the drinks that aren't out of stock.</p>`;
+  P().onchange=e=>{if(e.target.id==='uOn')M.upsell.on=e.target.checked;mark()};
+  P().oninput=e=>{if(e.target.id==='uTitle'){M.upsell.title=e.target.value||'Would you like a drink with that?';mark()}};
+  P().onclick=null;
+}
+
+// ---------- PIN ----------
+function drawPin(){
+  P().innerHTML=`<p class="help">The manager PIN protects this editor, plus Setup, Out of stock and Clear service on the kitchen screens. Choose 4 to 8 numbers.</p>
+    <form id="pinForm" class="grid2" autocomplete="off">
+      <label class="f" for="pOld"><span>Current PIN</span><input id="pOld" type="password" inputmode="numeric" maxlength="8"></label>
+      <label class="f" for="pNew"><span>New PIN</span><input id="pNew" type="password" inputmode="numeric" maxlength="8"></label>
+      <label class="f" for="pNew2"><span>New PIN again</span><input id="pNew2" type="password" inputmode="numeric" maxlength="8"></label>
+      <div class="row"><button class="btn go" type="submit">Change PIN</button></div>
+    </form><p class="err" id="pinErr"></p>`;
+  P().onchange=null;P().oninput=null;P().onclick=null;
+  $('pinForm').onsubmit=async e=>{e.preventDefault();const o=$('pOld').value,n=$('pNew').value;
+    if(!/^\d{4,8}$/.test(n)){$('pinErr').textContent='The new PIN is 4 to 8 numbers.';return}
+    if(n!==$('pNew2').value){$('pinErr').textContent="The new PINs don't match.";return}
+    try{const r=await post('api/pin/set',{oldPin:o,pin:n});const j=await r.json().catch(()=>({}));
+      if(!r.ok){$('pinErr').textContent=j.message||'Could not change the PIN.';return}
+      PIN=n;$('pinErr').textContent='';e.target.reset();toast('PIN changed. Use the new PIN on every screen from now on.')}
+    catch(err){$('pinErr').textContent="Can't reach the café server."}};
+}
+
+gate();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "cafe-kitchen-display",
+  "version": "1.0.0",
+  "description": "Café display: kitchen screens (BOH, FOH, Food run, Drinks run), customer self-order kiosk and menu editor, linked over the local network. No dependencies.",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "start:open": "node server.js --open"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

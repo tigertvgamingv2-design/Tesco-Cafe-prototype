@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Café Self-Order</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+/* Layout: full-screen customer kiosk — one step at a time: welcome → eat in/take away → menu (sections + cards + order bar) → review → tracker → order number. */
+:root{
+  --bg:#f2f4f7; --card:#ffffff; --line:#dfe4ea;
+  --ink:#152033; --muted:#5f6b7a;
+  --primary:#0f4fa8; --go:#14935a; --warn:#c0392b;
+  --c-festive:#b3262d; --c-veg:#3d8b3d; --c-cooked:#e0892a; --c-baps:#c06b28; --c-brunch:#6c9a36; --c-sweet:#d4588a;
+  --c-toastie:#c48a22; --c-burger:#b4442e; --c-wrap:#2f8f86; --c-hot:#d0632a; --c-bowl:#2b8a63; --c-jacket:#8e6f33;
+  --c-kidsb:#e2779e; --c-kids:#c63f68; --c-coffee:#7a5236; --c-tea:#8a4f6b;
+  --f-head:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --f-body:system-ui,"Segoe UI",Roboto,Arial,sans-serif;
+  --f-num:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:4px solid var(--primary);outline-offset:3px}
+h1,h2,h3{font-family:var(--f-head);margin:0;letter-spacing:.01em;text-wrap:balance}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) max(0px,env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(0px,env(safe-area-inset-left,0px))}
+.big{border-radius:18px;font-family:var(--f-head);font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.btn-go{background:var(--go);color:#fff;padding:22px 34px;font-size:30px}
+.btn-go:disabled{background:#a9b3be}
+.btn-soft{background:var(--card);border:3px solid var(--line);padding:18px 28px;font-size:26px;color:var(--ink)}
+.btn-go:active,.btn-soft:active,.card:active,.where:active{transform:scale(.98)}
+
+/* welcome */
+#sWelcome{background:var(--primary);color:#fff;align-items:center;justify-content:center;text-align:center;gap:28px;cursor:pointer}
+#sWelcome .kicker{font-family:var(--f-head);font-size:28px;letter-spacing:.2em;text-transform:uppercase;opacity:.85}
+#sWelcome h1{font-size:clamp(64px,11vw,140px);line-height:.95;text-transform:uppercase}
+#sWelcome .touch{font-family:var(--f-head);font-size:34px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;background:#fff;color:var(--primary);border-radius:60px;padding:20px 48px;animation:pulse 2.2s ease-in-out infinite}
+#sWelcome .strip{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;font-family:var(--f-head);font-size:24px;letter-spacing:.06em;text-transform:uppercase;opacity:.9}
+#sWelcome .strip span{border:2px solid rgba(255,255,255,.5);border-radius:40px;padding:8px 18px}
+@keyframes pulse{50%{transform:scale(1.05)}}
+
+/* step header */
+.bar{display:flex;align-items:center;gap:16px;padding:18px 24px;background:var(--card);border-bottom:1px solid var(--line)}
+.bar h2{font-size:36px;flex:1}
+.back{font-family:var(--f-head);font-size:24px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:12px 18px;border-radius:12px;border:2px solid var(--line);background:var(--bg)}
+.mode{font-family:var(--f-head);font-size:20px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:var(--bg);border:2px solid var(--line);border-radius:30px;padding:8px 16px}
+.center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:24px;text-align:center}
+
+/* eat in / take away */
+.whereRow{display:flex;gap:28px;flex-wrap:wrap;justify-content:center}
+.where{width:min(340px,42vw);aspect-ratio:3/4;max-width:100%;background:var(--card);border:4px solid var(--line);border-radius:28px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;font-family:var(--f-head);font-size:44px;font-weight:700;text-transform:uppercase}
+.where svg{width:45%;height:auto}
+
+/* menu */
+.menuWrap{flex:1 1 0;display:grid;grid-template-columns:250px 1fr;grid-template-rows:minmax(0,1fr);min-height:0}
+.sections{background:var(--card);border-right:1px solid var(--line);overflow-y:auto;padding:10px 12px 14px;display:flex;flex-direction:column;gap:6px}
+.grp{font-family:var(--f-head);font-size:15px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);padding:10px 6px 0}
+.sec{border-radius:14px;padding:10px 12px;text-align:left;font-family:var(--f-head);font-size:21px;font-weight:700;line-height:1.05;border:3px solid transparent;background:var(--bg);display:flex;align-items:center;gap:10px}
+.sec i{flex:0 0 auto;display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:var(--c)}
+.sec i svg{width:26px;height:26px}
+.sec[aria-pressed="true"]{border-color:var(--c);background:color-mix(in srgb,var(--c) 12%,#fff)}
+/* the menu scrolls inside its own area; a wide, easy-to-grab scroll bar for touch screens */
+.cards{overflow-y:auto;min-height:0;padding:20px 20px 40px;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));grid-auto-rows:max-content;gap:18px;align-content:start;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:auto;scrollbar-color:var(--muted) var(--line)}
+.cards::-webkit-scrollbar,.sections::-webkit-scrollbar{width:18px;height:12px}
+.cards::-webkit-scrollbar-track,.sections::-webkit-scrollbar-track{background:var(--line);border-radius:9px}
+.cards::-webkit-scrollbar-thumb,.sections::-webkit-scrollbar-thumb{background:var(--muted);border-radius:9px;border:3px solid var(--line)}
+.sections{min-height:0}
+.moreHint{position:sticky;bottom:-40px;grid-column:1/-1;justify-self:center;background:var(--ink);color:#fff;font-family:var(--f-head);font-size:20px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border-radius:30px;padding:10px 22px;pointer-events:none;box-shadow:0 6px 18px rgba(21,32,51,.25)}
+.secTitle{grid-column:1/-1;display:flex;align-items:baseline;gap:14px}
+.secTitle h3{font-size:40px}
+.secTitle p{margin:0;color:var(--muted);font-size:18px}
+.card{background:var(--card);border-radius:20px;overflow:hidden;text-align:left;display:flex;flex-direction:column;box-shadow:0 1px 0 var(--line),0 6px 18px rgba(21,32,51,.06);position:relative}
+.card .art{flex:0 0 auto;width:100%;aspect-ratio:4/3;max-width:100%;background:var(--c);display:grid;place-items:center;position:relative}
+.card .art svg{width:64px;height:64px;opacity:.9}
+/* a photo in public/images/<item-name>.jpg covers the coloured panel; if there isn't one, the icon shows */
+.art{position:relative;overflow:hidden}
+.art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.card .body{padding:14px 16px 18px;display:flex;flex-direction:column;gap:6px;flex:1}
+.card .nm{font-family:var(--f-head);font-size:26px;font-weight:700;line-height:1.05}
+.card .ds{font-size:15px;color:var(--muted);line-height:1.35}
+.card .tags{display:flex;gap:6px;margin-top:auto;padding-top:6px}
+.tag{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border:2px solid var(--line);border-radius:6px;padding:1px 6px;color:var(--muted)}
+.tag.v{border-color:#3d8b3d;color:#2e6e2e}
+.card .inBasket{position:absolute;top:10px;right:10px;background:var(--ink);color:#fff;font-family:var(--f-num);font-weight:700;border-radius:20px;min-width:34px;height:34px;display:grid;place-items:center;padding:0 8px}
+.card.out{opacity:.5}
+.card.out .art::after{content:"Sold out";position:absolute;inset:auto 0 0 0;background:var(--warn);color:#fff;font-family:var(--f-head);font-size:20px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;text-align:center;padding:4px}
+.orderBar{display:flex;align-items:center;gap:16px;padding:14px 24px;background:var(--ink);color:#fff}
+.orderBar .sum{flex:1;font-family:var(--f-head);font-size:28px;font-weight:700}
+.orderBar .sum small{display:block;font-family:var(--f-body);font-size:16px;font-weight:400;opacity:.8}
+.orderBar .btn-soft{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
+
+/* item sheet */
+.sheetBg{position:fixed;inset:0;background:rgba(21,32,51,.55);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--card);width:min(760px,100%);border-radius:28px 28px 0 0;max-height:92%;overflow:auto;display:flex;flex-direction:column}
+.sheet .art{height:min(34vh,320px);background:var(--c);display:grid;place-items:center}
+.sheet .art svg{width:90px;height:90px}
+.sheet .in{padding:24px 28px 28px;display:grid;gap:18px}
+.sheet h2{font-size:44px;line-height:1}
+.sheet .ds{font-size:19px;color:var(--muted);line-height:1.4;margin:0}
+.sheet h3{font-size:24px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.choices{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.choice{border:3px solid var(--line);border-radius:16px;padding:20px 12px;font-family:var(--f-head);font-size:26px;font-weight:700;background:var(--bg)}
+.choice[aria-pressed="true"]{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 10%,#fff);color:var(--primary)}
+.need{color:var(--warn);font-weight:700;font-size:18px;margin:0}
+.qtyRow{display:flex;align-items:center;gap:18px}
+.step{width:64px;height:64px;border-radius:50%;border:3px solid var(--line);font-size:36px;font-weight:700;background:var(--bg);line-height:1}
+.qtyRow b{font-family:var(--f-num);font-size:36px;min-width:2ch;text-align:center}
+.sheetBtns{display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap}
+.card .pr{font-family:var(--f-num);font-size:19px;font-weight:700;color:var(--ink)}
+.sheet .price{margin:0;font-family:var(--f-num);font-size:26px;font-weight:700}
+.choice small{display:block;font-family:var(--f-num);font-size:15px;font-weight:700;color:var(--muted);margin-top:2px}
+.choice[aria-pressed="true"] small{color:var(--primary)}
+.rline .lp{font-family:var(--f-num);font-size:19px;font-weight:700;margin-top:4px}
+.rline .lp small{font-size:14px;font-weight:400;color:var(--muted)}
+.rtotal{background:var(--ink);color:#fff;border-radius:18px;padding:16px 22px;display:flex;justify-content:space-between;align-items:center;gap:16px}
+.rtotal span{font-family:var(--f-head);font-size:32px;font-weight:700;text-transform:uppercase}
+.rtotal small{display:block;font-family:var(--f-body);font-size:16px;font-weight:400;text-transform:none;opacity:.85}
+.rtotal b{font-family:var(--f-num);font-size:40px}
+.upc b small{font-family:var(--f-num);font-size:16px;color:var(--muted)}
+.ups{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.upc{background:var(--bg);border:3px solid var(--line);border-radius:16px;overflow:hidden;text-align:left;display:flex;flex-direction:column}
+.upc:active{border-color:var(--primary)}
+.sheet .upc .art{height:auto;aspect-ratio:4/3;width:100%;background:var(--c);position:relative;display:grid;place-items:center}
+.upc .art svg{width:48px;height:48px}
+.upc b{display:block;padding:10px 12px;font-family:var(--f-head);font-size:24px;line-height:1.05}
+
+/* review */
+.review{flex:1;overflow-y:auto;padding:24px;display:flex;flex-direction:column;gap:12px;width:min(820px,100%);margin:0 auto}
+.rline{background:var(--card);border-radius:18px;padding:16px 18px;display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center}
+.rline .dot{width:16px;height:52px;border-radius:6px;background:var(--c)}
+.rline .nm{font-family:var(--f-head);font-size:28px;font-weight:700;line-height:1.05}
+.rline .ch{font-size:17px;color:var(--muted)}
+.rline .qtyRow{gap:10px}
+.rline .step{width:52px;height:52px;font-size:30px}
+.rline .qtyRow b{font-size:28px}
+.foot{display:flex;gap:14px;justify-content:space-between;align-items:center;padding:16px 24px;background:var(--card);border-top:1px solid var(--line);flex-wrap:wrap}
+
+/* tracker keypad */
+.tracker{display:flex;flex-direction:column;align-items:center;gap:20px}
+.tracker svg{width:120px;height:auto}
+.tracker p{margin:0;font-size:22px;color:var(--muted);max-width:30em}
+.padShow{font-family:var(--f-num);font-size:64px;font-weight:700;min-width:240px;border-bottom:5px solid var(--ink);text-align:center;padding:0 12px;min-height:84px}
+.pad{display:grid;grid-template-columns:repeat(3,110px);gap:12px}
+.pad button{height:90px;border-radius:18px;background:var(--card);border:3px solid var(--line);font-family:var(--f-num);font-size:38px;font-weight:700}
+
+/* done */
+#sDone{background:var(--go);color:#fff;align-items:center;justify-content:center;text-align:center;gap:22px;padding:24px}
+#sDone h1{font-size:clamp(44px,7vw,80px);text-transform:uppercase}
+#sDone .numLabel{font-family:var(--f-head);font-size:28px;letter-spacing:.14em;text-transform:uppercase;opacity:.9}
+#sDone .num{font-family:var(--f-num);font-size:clamp(90px,16vw,180px);font-weight:700;line-height:1;background:#fff;color:var(--go);border-radius:28px;padding:10px 44px}
+#sDone .next{font-size:26px;max-width:26em;line-height:1.4}
+#sDone .next b{font-family:var(--f-head);font-size:34px;letter-spacing:.04em;text-transform:uppercase;display:block}
+#sDone .btn-soft{background:transparent;color:#fff;border-color:rgba(255,255,255,.6)}
+
+/* still there / paused */
+.modalBg{position:fixed;inset:0;background:rgba(21,32,51,.6);z-index:40;display:grid;place-items:center;padding:24px}
+.modal{background:var(--card);border-radius:28px;padding:36px;text-align:center;display:grid;gap:18px;width:min(560px,100%)}
+.modal h2{font-size:48px}
+.modal p{margin:0;font-size:22px;color:var(--muted)}
+.modal .count{font-family:var(--f-num);font-size:60px;font-weight:700;color:var(--primary)}
+.toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:14px 24px;border-radius:14px;font-size:22px;font-weight:600;z-index:50;max-width:calc(100% - 32px);text-align:center}
+
+@media (max-width:820px){
+  .menuWrap{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  .sections{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}
+  .sec{flex:0 0 auto;flex-direction:row;align-items:center;font-size:22px;padding:10px 14px}
+  .sec i{width:30px;height:30px;border-radius:8px}
+  .sec i svg{width:20px;height:20px}
+  .grp{display:none}
+  .cards{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+  .pad{grid-template-columns:repeat(3,88px)}
+}
+@media (prefers-reduced-motion:reduce){#sWelcome .touch{animation:none}.btn-go:active,.btn-soft:active,.card:active,.where:active{transform:none}}
+</style>
+</head>
+<body>
+
+<!-- 1. welcome -->
+<section class="screen" id="sWelcome" aria-label="Start your order">
+  <div class="kicker">The Café</div>
+  <h1>Order here</h1>
+  <div class="touch">Touch to start</div>
+  <div class="strip"><span>Breakfast</span><span>Brunch</span><span>Toasties</span><span>Lunch</span><span>Sweet treats</span><span>Kids</span><span>Coffee &amp; tea</span></div>
+</section>
+
+<!-- 2. eat in / take away -->
+<section class="screen" id="sWhere" hidden>
+  <div class="bar"><h2>Where will you be eating today?</h2><button class="back" data-go="welcome">Cancel</button></div>
+  <div class="center">
+    <div class="whereRow">
+      <button class="where" data-where="eatin"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><ellipse cx="32" cy="36" rx="24" ry="9"/><path d="M14 22v10M50 22v10M20 14v8M44 14v8M8 36v14M56 36v14"/></svg>Eat in</button>
+      <button class="where" data-where="takeaway"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" aria-hidden="true"><path d="M14 22h36l-4 34H18z"/><path d="M24 22v-6a8 8 0 0 1 16 0v6"/></svg>Take away</button>
+    </div>
+  </div>
+</section>
+
+<!-- 3. menu -->
+<section class="screen" id="sMenu" hidden>
+  <div class="bar"><h2>Menu</h2><span class="mode" id="modeTag">Eat in</span><button class="back" id="bStartOver">Start over</button></div>
+  <div class="menuWrap">
+    <nav class="sections" id="sections" aria-label="Menu sections"></nav>
+    <div class="cards" id="cards"></div>
+  </div>
+  <div class="orderBar">
+    <div class="sum" id="barSum">Your order is empty<small>Tap something tasty to add it</small></div>
+    <button class="big btn-soft" id="bViewOrder">View order</button>
+    <button class="big btn-go" id="bDone" disabled>Done</button>
+  </div>
+</section>
+
+<!-- 4. review -->
+<section class="screen" id="sReview" hidden>
+  <div class="bar"><h2>Your order</h2><span class="mode" id="modeTag2">Eat in</span></div>
+  <div class="review" id="review"></div>
+  <div class="foot">
+    <button class="big btn-soft" data-go="menu">Add more</button>
+    <button class="big btn-go" id="bConfirm">Continue</button>
+  </div>
+</section>
+
+<!-- 5. tracker number (eat in) -->
+<section class="screen" id="sTracker" hidden>
+  <div class="bar"><h2>Your table tracker</h2><button class="back" data-go="review">Back</button></div>
+  <div class="center tracker">
+    <svg viewBox="0 0 120 70" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><rect x="10" y="8" width="100" height="40" rx="10"/><path d="M30 48l-6 14h72l-6-14"/><text x="60" y="35" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="20" fill="currentColor" stroke="none">12</text></svg>
+    <p>Take a table tracker from the stand and type its number. We'll bring your order to your table.</p>
+    <div class="padShow" id="padShow" aria-live="polite"></div>
+    <div class="pad" id="pad"></div>
+    <button class="big btn-go" id="bPlace" disabled>Place order</button>
+  </div>
+</section>
+
+<!-- 6. done -->
+<section class="screen" id="sDone" hidden>
+  <h1>Thank you!</h1>
+  <div class="numLabel">Your order number</div>
+  <div class="num" id="doneNum">—</div>
+  <div class="next" id="doneNext"></div>
+  <button class="big btn-soft" data-go="welcome">Finish</button>
+</section>
+
+<div class="sheetBg" id="sheetBg" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<div class="modalBg" id="still" hidden><div class="modal"><h2>Are you still there?</h2><p>Your order will be cleared so the next customer can start.</p><div class="count" id="stillCount">20</div><button class="big btn-go" id="bStill">I'm still here</button></div></div>
+<div class="modalBg" id="paused" hidden><div class="modal"><h2>Ordering paused</h2><p>Sorry, this screen can't reach the kitchen right now. Please order at the counter.</p></div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(function(){
+// ===== Settings for this kiosk =====
+// Orders go straight to the kitchen and drinks screens. Customers are told to pay in cash at the counter.
+// Prices and totals are kept on the server for the managers' Sales tab; staff screens never show them.
+const PAY_AT_COUNTER=false;
+const IDLE_SECONDS=75;       // no taps for this long → "Are you still there?"
+const DONE_SECONDS=25;       // order-number screen returns to the welcome screen after this long
+
+const $=s=>document.getElementById(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const now=()=>Date.now();
+
+// ===== Menu: the Tesco Café menu items, with short descriptions. Same item names as the kitchen screens. =====
+// ITEMS: [name, station ('boh' kitchen / 'foh' drinks counter), choices ('a|b|c' = pick one), diet ('v'/'vg'), description]
+const W='fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"';
+const ICON={
+ sun:`<svg viewBox="0 0 64 64" ${W}><circle cx="32" cy="34" r="12"/><path d="M32 10v6M32 52v6M10 34h6M48 34h6M16 18l4 4M44 46l4 4M48 18l-4 4M20 46l-4 4"/></svg>`,
+ bap:`<svg viewBox="0 0 64 64" ${W}><path d="M10 30c0-10 10-16 22-16s22 6 22 16z"/><path d="M8 36h48M10 42h44M12 42c0 6 6 8 20 8s20-2 20-8"/></svg>`,
+ avocado:`<svg viewBox="0 0 64 64" ${W}><path d="M32 6c-8 0-12 14-16 24-4 12 4 26 16 26s20-14 16-26C44 20 40 6 32 6z"/><circle cx="32" cy="38" r="8"/></svg>`,
+ sweet:`<svg viewBox="0 0 64 64" ${W}><path d="M14 34h36l-5 22H19z"/><path d="M14 34c-4-12 8-20 18-14 10-6 22 2 18 14"/><path d="M32 12v-4"/></svg>`,
+ toastie:`<svg viewBox="0 0 64 64" ${W}><path d="M8 50L50 8a8 8 0 0 1 8 8L16 58z"/><path d="M14 44l6 6M22 36l6 6M30 28l6 6"/></svg>`,
+ burger:`<svg viewBox="0 0 64 64" ${W}><path d="M10 28c0-10 10-16 22-16s22 6 22 16z"/><path d="M8 36h48"/><path d="M10 42l6 4 6-4 6 4 6-4 6 4 6-4 6 4"/><path d="M12 48h40c0 6-4 8-20 8s-20-2-20-8"/></svg>`,
+ wrap:`<svg viewBox="0 0 64 64" ${W}><path d="M18 58L8 18c10-8 38-8 48 0L46 58z"/><path d="M12 22c8 4 32 4 40 0"/><path d="M20 30l4 20M32 30v22M44 30l-4 20"/></svg>`,
+ pot:`<svg viewBox="0 0 64 64" ${W}><path d="M10 30h44v12a14 14 0 0 1-14 14H24a14 14 0 0 1-14-14z"/><path d="M4 30h56M24 10c-2 4 2 6 0 10M32 8c-2 4 2 6 0 10M40 10c-2 4 2 6 0 10"/></svg>`,
+ bowl:`<svg viewBox="0 0 64 64" ${W}><path d="M6 30h52a26 26 0 0 1-52 0z"/><path d="M22 30c0-8 6-14 10-18M36 30c2-8 8-12 14-12M18 22c4-2 8 0 10 4"/></svg>`,
+ potato:`<svg viewBox="0 0 64 64" ${W}><path d="M14 20c10-12 34-12 40 4 6 16-4 30-22 30S6 44 8 34c1-6 3-10 6-14z"/><path d="M22 30l20 0M24 38l16 0"/></svg>`,
+ star:`<svg viewBox="0 0 64 64" ${W}><path d="M32 8l7 15 16 2-12 11 3 16-14-8-14 8 3-16L9 25l16-2z"/></svg>`,
+ cup:`<svg viewBox="0 0 64 64" ${W}><path d="M12 24h34v14a14 14 0 0 1-14 14h-6a14 14 0 0 1-14-14z"/><path d="M46 28h4a6 6 0 0 1 0 12h-4M22 8c-2 4 2 6 0 10M32 8c-2 4 2 6 0 10"/></svg>`,
+ teapot:`<svg viewBox="0 0 64 64" ${W}><path d="M14 26h32v14a14 14 0 0 1-14 14h-4a14 14 0 0 1-14-14z"/><path d="M46 30l10-6-4 14-6 4M14 32H8a6 6 0 0 0 6 10M24 20h12M30 14v6"/></svg>`,
+ snow:`<svg viewBox="0 0 64 64" ${W}><path d="M32 6v52M9 19l46 26M9 45l46-26M26 10l6 6 6-6M26 54l6-6 6 6"/></svg>`,
+ leaf:`<svg viewBox="0 0 64 64" ${W}><path d="M12 52C10 26 28 10 54 10c0 26-16 44-42 42z"/><path d="M12 52L40 24"/></svg>`};
+let ITEMS=[
+ ['Festive Breakfast Brioche','boh',[],'','Sausages, streaky bacon, fried egg and hash brown in a brioche with cranberry, topped with a pig in blanket'],
+ ['Banoffee Pie French Toast','boh',[],'v','French toast with caramelised biscuit spread, banana, mascarpone and toffee sauce'],
+ ['Black Forest French Toast','boh',[],'v','French toast with mascarpone, mixed berries and chocolate'],
+ ['Smoked Salmon Bagel Plate','boh',[],'','Bagel with smoked salmon, cream cheese, salad, tomatoes and capers'],
+ ['Buttered Mushrooms on Sourdough','boh',[],'v','Topped with a fried egg and rocket'],
+ ['Berry and Granola Bowl','boh',[],'v','Greek-style yogurt with granola, mixed berries, coconut and honey'],
+ ['Smashed Avocado, Feta & Sundried Tomatoes','boh',[],'v','On toasted sourdough with a balsamic glaze'],
+ ['Smashed Avocado, Fried Egg & Streaky Bacon','boh',[],'','On toasted sourdough with rocket and chilli flakes'],
+ ['The Big Breakfast','boh',[],'','Two sausages, two bacon rashers, two fried eggs, three hash browns, beans and toast'],
+ ['The Breakfast','boh',[],'','Sausage, bacon, fried egg, two hash browns, beans and toast'],
+ ['Veggie Breakfast','boh',[],'v','Two plant protein sausages, fried egg, two hash browns, beans and toast'],
+ ['Vegan Breakfast','boh',[],'vg','Plant protein sausages, avocado, beans, mushroom, hash brown, tomato and multiseed toast'],
+ ['Freshly Smashed Avocado on Sourdough','boh',[],'vg','With tomato, chilli flakes and lime'],
+ ['Eggs on Toast','boh',['Poached|Fried|Scrambled'],'v','Your choice of eggs on white toast'],
+ ['Breakfast Bap','boh',['Bacon|Pork Sausage|Veggie Sausage|Egg'],'','A white buttered bap with your choice of filling'],
+ ['Breakfast Wrap','boh',[],'','Sausage, bacon, scrambled egg, hash brown and tomato chutney'],
+ ['Ultimate Cheeseboard Roll','boh',[],'v','A selection of cheeses with red onion chutney, rocket and mayo'],
+ ['Pigs Under Blankets Toastie','boh',[],'','Sausages, streaky bacon and red onion chutney with melted cheese'],
+ ['Melted Brie & Cranberry Toastie','boh',[],'v','Topped with melted mozzarella and Cheddar'],
+ ['Pigs in Blankets Mac & Cheese','boh',[],'','Vintage Cheddar mac and cheese with garlic bread'],
+ ['Signature Mac & Cheese','boh',[],'v','Vintage Cheddar and cream, topped with mozzarella, with garlic bread'],
+ ['Cream of Tomato Soup','boh',[],'v','With a swirl of yoghurt and sourdough'],
+ ['Fried Chicken and Crumpets','boh',[],'','Southern fried chicken and bacon with chilli jam and a maple drizzle'],
+ ['Korean Crispy Chicken Burger','boh',[],'','In a brioche bun with seasoned fries and slaw'],
+ ['Chicken and Bacon Club','boh',[],'','Chicken, bacon, lettuce and tomato with seasoned fries and slaw'],
+ ['Halloumi and Grain Bowl','boh',[],'v','Halloumi with avocado, houmous, mixed grains and edamame'],
+ ['Korean Chicken and Sticky Rice Bowl','boh',[],'','Crispy chicken with sticky rice, edamame and pickled cabbage'],
+ ['Hot Honey Fried Chicken Wrap','boh',[],'','Served with a side salad'],
+ ['Southern Fried Chicken and Cheese Wrap','boh',[],'','Served with a side salad'],
+ ['Fish Finger Wrap','boh',[],'','Served with a side salad'],
+ ['Crispy Chicken and Bacon Caesar Salad','boh',[],'','With Parmesan, croutons and Caesar dressing'],
+ ['Coronation Chicken Jacket Potato','boh',[],'','Served with a side salad'],
+ ['Scampi and Chips','boh',['Garden Peas|Mushy Peas'],'','With your choice of peas and tartare sauce'],
+ ['Tuna Mayo, Cheddar & Spring Onion Toastie','boh',[],'','Topped with melted mozzarella and Cheddar'],
+ ['Honey Roast Ham and Cheddar Toastie','boh',[],'','Topped with melted mozzarella and Cheddar'],
+ ['Cheddar and Spring Onion Toastie','boh',[],'v','Topped with melted mozzarella and Cheddar'],
+ ['Cheese and Beans Jacket Potato','boh',[],'v','Served with a side salad'],
+ ['Tuna Mayo and Spring Onion Jacket Potato','boh',[],'','Served with a side salad'],
+ ['Kids Pancakes','boh',['Honey|Honey & Banana|Honey & Blueberries'],'v','Pancakes with honey'],
+ ['Kids Egg and Soldiers','boh',[],'v','Poached dippy egg with toast soldiers'],
+ ['Kids Beans and Soldiers','boh',[],'v','Baked beans with toast soldiers'],
+ ["Kids' Little Breakfast",'boh',['Bacon|Sausage'],'','Scrambled egg, soldiers and beans'],
+ ['Kids Yogurt and Fruit Bowl','boh',['Banana|Blueberries'],'v','Strawberry and raspberry yogurt with fruit'],
+ ['Kids Tomato Pasta','boh',[],'v','Pasta shells in a tomato and basil sauce'],
+ ['Kids Pork Sausages','boh',[],'',''],
+ ['Kids Baked Chicken Strips','boh',[],'',''],
+ ['Kids Omega 3 Fish Fingers','boh',[],'',''],
+ ['Kids Mini Pizza','boh',[],'v','Tomato, mozzarella and Cheddar'],
+ ["Kids' Pick 'N' Mix",'foh',[],'','A sandwich, a drink, 2 snacks and a piece of fruit'],
+ ['Americano','foh',[],'',''],['Espresso','foh',[],'',''],['Latte','foh',[],'',''],['Cappuccino','foh',[],'',''],['Mocha','foh',[],'',''],
+ ['Flat White','foh',[],'',''],['Hot Chocolate','foh',[],'',''],['Chai Latte','foh',[],'',''],['Pot of Tea','foh',[],'',''],
+];
+let ITEM=Object.fromEntries(ITEMS.map(i=>[i[0],i]));
+// Sections customers browse. An item can sit in more than one (e.g. festive toasties are also under Toasties).
+let SECTIONS=[
+ {group:'Specials',name:'Festive specials',c:'--c-festive',icon:'snow',sub:'For a limited time',names:['Festive Breakfast Brioche','Pigs Under Blankets Toastie','Melted Brie & Cranberry Toastie','Pigs in Blankets Mac & Cheese']},
+ {group:'Specials',name:'Veggie & vegan',c:'--c-veg',icon:'leaf',sub:'Everything suitable for vegetarians or vegans',names:'VEG'},
+ {group:'Breakfast',name:'Cooked breakfasts',c:'--c-cooked',icon:'sun',sub:'The full works',names:['The Big Breakfast','The Breakfast','Veggie Breakfast','Vegan Breakfast','Eggs on Toast']},
+ {group:'Breakfast',name:'Baps & wraps',c:'--c-baps',icon:'bap',sub:'Breakfast to hold',names:['Breakfast Bap','Breakfast Wrap','Festive Breakfast Brioche']},
+ {group:'Breakfast',name:'Brunch & avocado',c:'--c-brunch',icon:'avocado',sub:'On sourdough and bagels',names:['Smashed Avocado, Feta & Sundried Tomatoes','Smashed Avocado, Fried Egg & Streaky Bacon','Freshly Smashed Avocado on Sourdough','Buttered Mushrooms on Sourdough','Smoked Salmon Bagel Plate']},
+ {group:'Breakfast',name:'Sweet treats',c:'--c-sweet',icon:'sweet',sub:'French toast, bowls and pancakes',names:['Banoffee Pie French Toast','Black Forest French Toast','Berry and Granola Bowl','Kids Pancakes','Kids Yogurt and Fruit Bowl']},
+ {group:'Lunch',name:'Toasties',c:'--c-toastie',icon:'toastie',sub:'Hot, gooey and golden',names:['Tuna Mayo, Cheddar & Spring Onion Toastie','Honey Roast Ham and Cheddar Toastie','Cheddar and Spring Onion Toastie','Melted Brie & Cranberry Toastie','Pigs Under Blankets Toastie']},
+ {group:'Lunch',name:'Burgers & sandwiches',c:'--c-burger',icon:'burger',sub:'Burgers, clubs and rolls',names:['Korean Crispy Chicken Burger','Chicken and Bacon Club','Ultimate Cheeseboard Roll','Fried Chicken and Crumpets']},
+ {group:'Lunch',name:'Wraps',c:'--c-wrap',icon:'wrap',sub:'Served with a side salad',names:['Hot Honey Fried Chicken Wrap','Southern Fried Chicken and Cheese Wrap','Fish Finger Wrap']},
+ {group:'Lunch',name:'Hot dishes',c:'--c-hot',icon:'pot',sub:'Mac & cheese, soup and scampi',names:['Signature Mac & Cheese','Pigs in Blankets Mac & Cheese','Cream of Tomato Soup','Scampi and Chips']},
+ {group:'Lunch',name:'Bowls & salads',c:'--c-bowl',icon:'bowl',sub:'Fresh and filling',names:['Halloumi and Grain Bowl','Korean Chicken and Sticky Rice Bowl','Crispy Chicken and Bacon Caesar Salad']},
+ {group:'Lunch',name:'Jacket potatoes',c:'--c-jacket',icon:'potato',sub:'Served with a side salad',names:['Cheese and Beans Jacket Potato','Tuna Mayo and Spring Onion Jacket Potato','Coronation Chicken Jacket Potato']},
+ {group:'Kids',name:'Kids breakfast',c:'--c-kidsb',icon:'sun',sub:'Little breakfasts',names:["Kids' Little Breakfast",'Kids Egg and Soldiers','Kids Beans and Soldiers','Kids Pancakes','Kids Yogurt and Fruit Bowl']},
+ {group:'Kids',name:'Kids meals',c:'--c-kids',icon:'star',sub:'Lunch meal deals',names:['Kids Omega 3 Fish Fingers','Kids Baked Chicken Strips','Kids Pork Sausages','Kids Tomato Pasta','Kids Mini Pizza',"Kids' Pick 'N' Mix"]},
+ {group:'Drinks',name:'Coffee',c:'--c-coffee',icon:'cup',sub:'Barista-made',names:['Latte','Cappuccino','Flat White','Americano','Mocha','Espresso']},
+ {group:'Drinks',name:'Tea & hot chocolate',c:'--c-tea',icon:'teapot',sub:'Something warming',names:['Pot of Tea','Chai Latte','Hot Chocolate']},
+];
+SECTIONS.forEach(s=>{if(s.names==='VEG')s.names=ITEMS.filter(i=>i[3]&&i[1]==='boh').map(i=>i[0]);s.items=s.names.map(n=>ITEM[n])});
+// Photos: put a picture called <item name>.jpg in public/images (e.g. "the-big-breakfast.jpg"); see public/images/FILENAMES.txt.
+const imgName=n=>n.toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+// Tries .jpg, then .png, then .webp; if none exists the icon stays.
+const artHtml=(name,icon)=>`${ICON[icon]}<img src="images/${imgName(name)}.jpg" data-n="${imgName(name)}" data-try="png,webp" alt="" loading="lazy" onload="this.parentNode.classList.add('hasImg')" onerror="tryNextImg(this)">`;
+window.tryNextImg=img=>{const left=(img.dataset.try||'').split(',').filter(Boolean);if(!left.length){img.remove();return}
+  img.dataset.try=left.slice(1).join(',');img.src='images/'+img.dataset.n+'.'+left[0]};
+let ALL=ITEMS.map(i=>({name:i[0],s:i[1],choices:i[2],diet:i[3],desc:i[4],sec:SECTIONS.find(s=>s.names.includes(i[0]))}));
+const byName=n=>ALL.find(i=>i.name===n);
+// The menu managers edit at /manage. The built-in menu above is only used until it loads (or if the server can't be reached).
+let KIDSMEAL=new Set(['Kids Tomato Pasta','Kids Pork Sausages','Kids Baked Chicken Strips','Kids Omega 3 Fish Fingers','Kids Mini Pizza']);
+let LISTS=[],ITEMLISTS={},PRICE={};
+const money=n=>'£'+(Math.round(n*100)/100).toFixed(2);
+// Price of one item with these choices, or null if the item has no price set yet.
+function unitPrice(it,sel){const base=PRICE[it.name];if(base==null)return null;
+  return Math.round((base+groupsFor(it).reduce((a,g,i)=>a+((g.prices&&g.prices[sel[i]])||0),0))*100)/100}
+function orderTotal(){let sum=0,unpriced=0;basket.forEach(l=>{if(l.unit==null)unpriced+=l.q;else sum+=l.unit*l.q});return {sum:Math.round(sum*100)/100,unpriced}}
+let KIDS={sides:[],veg:[],drinks:[]},UPSELL={on:true,title:'Would you like a drink with that?'};
+function applyMenu(m){
+  if(!m||!Array.isArray(m.items)||!Array.isArray(m.sections))return;
+  const on=m.items.filter(i=>i&&i.on!==false&&i.name);
+  ITEMS=on.map(i=>[i.name,i.station==='foh'?'foh':'boh',Array.isArray(i.choices)?i.choices.filter(Boolean):[],i.diet||'',i.desc||'']);
+  ITEM=Object.fromEntries(ITEMS.map(i=>[i[0],i]));
+  KIDSMEAL=new Set(on.filter(i=>i.kidsMeal).map(i=>i.name));
+  LISTS=(Array.isArray(m.optionLists)?m.optionLists:[]).filter(l=>l&&l.id&&Array.isArray(l.options)).map(l=>({...l,options:l.options.map(x=>String(x).trim()).filter(Boolean)}));
+  PRICE=Object.fromEntries(on.filter(i=>typeof i.price==='number').map(i=>[i.name,i.price]));
+  ITEMLISTS=Object.fromEntries(on.map(i=>[i.name,Array.isArray(i.lists)?i.lists:[]]));
+  const clean=a=>(Array.isArray(a)?a:[]).map(x=>String(x).trim()).filter(Boolean);
+  KIDS={sides:clean(m.kidsDeal&&m.kidsDeal.sides),veg:clean(m.kidsDeal&&m.kidsDeal.veg),drinks:clean(m.kidsDeal&&m.kidsDeal.drinks)};
+  UPSELL=Object.assign({on:true,title:'Would you like a drink with that?'},m.upsell||{});
+  SECTIONS=m.sections.filter(x=>x&&x.on!==false).map((x,i)=>{
+    const names=x.items==='VEG'?ITEMS.filter(t=>t[3]&&t[1]==='boh').map(t=>t[0]):(Array.isArray(x.items)?x.items:[]).filter(n=>ITEM[n]);
+    document.documentElement.style.setProperty('--m'+i,/^#[0-9a-f]{6}$/i.test(x.colour||'')?x.colour:'#2c63d6');
+    return {group:x.group||'',name:x.name||'Menu',c:'--m'+i,icon:ICON[x.icon]?x.icon:'star',sub:x.sub||'',names,items:names.map(n=>ITEM[n])};
+  }).filter(x=>x.items.length);
+  ALL=ITEMS.map(i=>({name:i[0],s:i[1],choices:i[2],diet:i[3],desc:i[4],sec:SECTIONS.find(x=>x.names.includes(i[0]))||SECTIONS[0]}));
+  const before=basket.length;basket=basket.filter(l=>ITEM[l.name]);if(basket.length<before)toast('The menu has just changed, so an item was taken off your order.');
+  if(secIdx>=SECTIONS.length)secIdx=0;
+  if(cur==='menu'){drawSections();drawCards()}drawBar();if(cur==='review')drawReview();
+}
+// Choice groups for an item: its own choices, plus side / veggie / drink for kids' meal deals (lists set by managers).
+function groupsFor(it){
+  const g=(it.choices||[]).map(c=>({label:'Choose one',opts:c.split('|'),pre:''}));
+  (ITEMLISTS[it.name]||[]).forEach(id=>{const L=LISTS.find(x=>x.id===id);if(L&&L.options.length)
+    g.push({label:L.question||('Choose '+L.name.toLowerCase()),opts:L.options,pre:L.name+': ',def:L.defaultFirst?L.options[0]:'',prices:(L.prices&&typeof L.prices==='object')?L.prices:{}})});
+  if(KIDSMEAL.has(it.name)){
+    if(KIDS.sides.length)g.push({label:'Choose a side',opts:KIDS.sides,pre:'Side: '});
+    if(KIDS.veg.length)g.push({label:'Choose a veggie',opts:KIDS.veg,pre:'Veggie: '});
+    if(KIDS.drinks.length)g.push({label:'Choose a drink',opts:KIDS.drinks,pre:'',drink:true});
+  }
+  return g;
+}
+
+// ===== state =====
+let where='eatin', basket=[], secIdx=0, tracker='';
+const total=()=>basket.reduce((a,l)=>a+l.q,0);
+
+// ===== link to the café server: sold-out items, and whether ordering is possible =====
+let OUT={},rawOut={},live=false,es=null,retryT=0,retryN=0,downSince=0;
+const outMap=raw=>{const o={};Object.values(raw||{}).forEach(v=>{if(v&&v.out)o[v.name]=true});return o};
+function connect(){
+  if(!/^https?:$/.test(location.protocol)){showPaused();return}
+  clearTimeout(retryT);retryT=0;try{if(es)es.close()}catch(e){}
+  es=new EventSource('api/events');
+  es.addEventListener('state',e=>{const v=JSON.parse(e.data);rawOut=v.out||{};OUT=outMap(rawOut);live=true;downSince=0;retryN=0;showPaused();drawCards()});
+  es.addEventListener('menu',e=>{try{applyMenu(JSON.parse(e.data))}catch(err){}});
+  es.addEventListener('out',e=>{const v=JSON.parse(e.data);if(v.data)rawOut[v.id]=v.data;else delete rawOut[v.id];OUT=outMap(rawOut);drawCards();dropSoldOut()});
+  es.onerror=()=>{live=false;if(!downSince)downSince=now();showPaused();
+    if(es.readyState===2&&!retryT){retryN++;retryT=setTimeout(connect,Math.min(10000,1000*2**Math.min(retryN,4)))}};
+}
+function showPaused(){ $('paused').hidden=live||(downSince&&now()-downSince<3000) }
+function dropSoldOut(){const gone=basket.filter(l=>OUT[l.name]);if(!gone.length)return;basket=basket.filter(l=>!OUT[l.name]);drawBar();if(cur==='review')drawReview();
+  toast(`Sorry, ${gone.map(l=>l.name).join(' and ')} just sold out, so we've taken it off your order.`)}
+
+// ===== screens =====
+const SCREENS={welcome:'sWelcome',where:'sWhere',menu:'sMenu',review:'sReview',tracker:'sTracker',done:'sDone'};
+let cur='welcome',doneT=0,tapLockUntil=0;
+// A tap that changes the screen must not also press whatever appears under the finger on the next screen.
+document.addEventListener('click',e=>{if(now()<tapLockUntil){e.stopPropagation();e.preventDefault()}},true);
+function go(name){
+  tapLockUntil=now()+450;
+  Object.values(SCREENS).forEach(id=>$(id).hidden=true);$(SCREENS[name]).hidden=false;cur=name;closeSheet();
+  if(name==='welcome'){reset()}
+  if(name==='menu'){$('modeTag').textContent=where==='eatin'?'Eat in':'Take away';drawSections();drawCards();drawBar()}
+  if(name==='review'){$('modeTag2').textContent=where==='eatin'?'Eat in':'Take away';drawReview()}
+  if(name==='tracker'){tracker='';drawPad()}
+  clearTimeout(doneT);if(name==='done')doneT=setTimeout(()=>go('welcome'),DONE_SECONDS*1000);
+  poke();
+}
+function reset(){where='eatin';basket=[];secIdx=0;tracker='';upsold=false;$('still').hidden=true}
+let upsold=false;
+function toReview(){
+  if(!upsold&&UPSELL.on!==false&&basket.some(l=>l.s==='boh')&&!basket.some(l=>l.s==='foh'||l.drink)){
+    const drinks=ALL.filter(i=>i.s==='foh'&&!OUT[i.name]&&!/pick/i.test(i.name)).slice(0,9);
+    if(drinks.length){upsold=true;openUpsell(drinks);return}
+  }
+  go('review');
+}
+function openUpsell(drinks){
+  sheetItem=null;const s=drinks[0].sec||SECTIONS[0];
+  $('sheet').style.setProperty('--c',`var(${s.c})`);
+  $('sheet').innerHTML=`<div class="in"><h2>${esc(UPSELL.title||'Would you like a drink with that?')}</h2>
+    <div class="ups">${drinks.map(d=>`<button class="upc" data-up="${esc(d.name)}"><div class="art" style="--c:var(${(d.sec||s).c})">${artHtml(d.name,(d.sec||s).icon)}</div><b>${esc(d.name)}${PRICE[d.name]!=null?' <small>'+money(PRICE[d.name])+'</small>':''}</b></button>`).join('')}</div>
+    <div class="sheetBtns"><span></span><button class="big btn-soft" data-nothanks="1">No thanks</button></div></div>`;
+  $('sheetBg').hidden=false;tapLockUntil=now()+350;
+}
+function upsellPick(name){
+  const it=byName(name);if(!it)return;
+  const g=groupsFor(it);
+  if(g.some(x=>!x.def)){openSheet(it);return}
+  basket.push({unit:unitPrice(it,g.map(x=>x.def)),name:it.name,s:it.s,sel:g.map(x=>x.def),mods:[],drink:'',choice:'',q:1,sec:it.sec});
+  closeSheet();drawBar();toast(`Added ${it.name}`);go('review');
+}
+
+// ----- menu -----
+function drawSections(){
+  $('sections').innerHTML=SECTIONS.map((s,i)=>`${i===0||SECTIONS[i-1].group!==s.group?`<div class="grp">${esc(s.group)}</div>`:''}<button class="sec" style="--c:var(${s.c})" data-s="${i}" aria-pressed="${i===secIdx}"><i>${ICON[s.icon]}</i>${esc(s.name)}</button>`).join('');
+}
+function drawCards(){
+  if(cur!=='menu')return;
+  const s=SECTIONS[secIdx],inB={};basket.forEach(l=>inB[l.name]=(inB[l.name]||0)+l.q);
+  $('cards').innerHTML=`<div class="secTitle"><h3>${esc(s.name)}</h3><p>${esc(s.sub)}</p></div>`+s.items.map(([n,st,ch,diet,desc],i)=>
+    `<button class="card${OUT[n]?' out':''}" style="--c:var(${s.c})" data-i="${i}" aria-label="${esc(n)}${OUT[n]?', sold out':''}">
+      <div class="art">${artHtml(n,s.icon)}</div>${inB[n]?`<span class="inBasket">${inB[n]}</span>`:''}
+      <div class="body"><div class="nm">${esc(n)}</div>${desc?`<div class="ds">${esc(desc)}</div>`:''}
+      ${PRICE[n]!=null?`<div class="pr">${money(PRICE[n])}</div>`:''}
+      <div class="tags">${diet?`<span class="tag v">${diet==='vg'?'Vegan':'Vegetarian'}</span>`:''}${(g=>g.length?`<span class="tag">${g.some(x=>!x.def)?'Choose':'Options'}</span>`:'')(groupsFor(byName(n)||{name:n,choices:ch}))}</div></div></button>`).join('');
+  $('cards').insertAdjacentHTML('beforeend','<div class="moreHint" id="moreHint" hidden>Scroll down for more ↓</div>');
+  $('cards').scrollTop=0;setTimeout(moreHint,50);setTimeout(moreHint,800);
+}
+// Show "Scroll down for more" while there are items below the bottom of the screen.
+function moreHint(){const c=$('cards'),h=$('moreHint');if(!c||!h)return;h.hidden=c.scrollHeight-c.clientHeight-c.scrollTop<60}
+$('cards').addEventListener('scroll',moreHint,{passive:true});addEventListener('resize',moreHint);
+function drawBar(){
+  const n=total();$('bDone').disabled=!n;
+  const tot=orderTotal();
+  $('barSum').innerHTML=n?`${n} item${n>1?'s':''}${tot.sum?' · '+money(tot.sum):''}<small>${esc(basket.map(l=>(l.q>1?l.q+' × ':'')+l.name).join(', ')).slice(0,120)}</small>`:'Your order is empty<small>Tap something tasty to add it</small>';
+}
+
+// ----- item sheet -----
+let sheetItem=null,sheetSel=[],sheetQty=1,sheetEdit=-1;
+function openSheet(item,editIdx){
+  sheetItem=item;sheetEdit=editIdx==null?-1:editIdx;const l=sheetEdit>=0?basket[sheetEdit]:null;
+  const g=groupsFor(item);sheetSel=l&&l.sel&&l.sel.length===g.length?l.sel.slice():g.map(x=>x.def||'');
+  sheetQty=l?l.q:1;drawSheet();$('sheetBg').hidden=false;tapLockUntil=now()+350;
+}
+function drawSheet(){
+  const it=sheetItem,groups=groupsFor(it),missing=groups.some((g,i)=>!sheetSel[i]);
+  $('sheet').style.setProperty('--c',`var(${it.sec.c})`);
+  $('sheet').innerHTML=`<div class="art">${artHtml(it.name,it.sec.icon)}</div><div class="in">
+    <h2>${esc(it.name)}</h2>${PRICE[it.name]!=null?`<p class="price">${money(PRICE[it.name])}</p>`:''}${it.desc?`<p class="ds">${esc(it.desc)}</p>`:''}
+    ${KIDSMEAL.has(it.name)&&groups.length>it.choices.length?'<p class="ds" style="margin:0">Kids\' meal deal: pick the extras below.</p>':''}
+    ${groups.map((g,gi)=>`<h3>${esc(g.label)}${g.def?' <span style="text-transform:none;letter-spacing:0;font-weight:400">(optional)</span>':''}</h3><div class="choices">${g.opts.map((o,i)=>`<button class="choice" data-g="${gi}" data-o="${i}" aria-pressed="${sheetSel[gi]===o}">${esc(o)}${g.prices&&g.prices[o]?`<small>+${money(g.prices[o])}</small>`:''}</button>`).join('')}</div>`).join('')}
+    <h3>How many?</h3><div class="qtyRow"><button class="step" data-q="-1" aria-label="One less">−</button><b>${sheetQty}</b><button class="step" data-q="1" aria-label="One more">+</button></div>
+    ${missing?'<p class="need" id="needMsg" hidden>Please choose an option for each question first.</p>':''}
+    <div class="sheetBtns"><button class="big btn-soft" data-close="1">Cancel</button><button class="big btn-go" data-add="1">${sheetEdit>=0?'Update order':'Add to order'}${(u=>u!=null?' · '+money(u*sheetQty):'')(unitPrice(it,sheetSel))}</button></div></div>`;
+}
+function closeSheet(){$('sheetBg').hidden=true;sheetItem=null}
+function commitSheet(){
+  const it=sheetItem,groups=groupsFor(it);if(groups.some((g,i)=>!sheetSel[i])){const m=$('needMsg');if(m)m.hidden=false;return}
+  if(OUT[it.name]){toast(`Sorry, ${it.name} has just sold out.`);closeSheet();return}
+  if(sheetEdit>=0)basket.splice(sheetEdit,1);
+  const sel=sheetSel.slice(),key=sel.join('|');
+  const mods=groups.map((g,i)=>g.drink||(g.def&&sel[i]===g.def)?null:g.pre+sel[i]).filter(Boolean),drink=(groups.find(g=>g.drink)?sel[groups.findIndex(g=>g.drink)]:'')||'';
+  const same=basket.find(l=>l.name===it.name&&(l.sel||[]).join('|')===key);
+  if(same)same.q=Math.min(20,same.q+sheetQty);else basket.push({unit:unitPrice(it,sel),name:it.name,s:it.s,sel,mods,drink,choice:groups.map((g,i)=>g.def&&sel[i]===g.def?'':(g.pre&&!g.drink?g.pre:'')+sel[i]).filter(Boolean).join(' · '),q:sheetQty,sec:it.sec});
+  closeSheet();drawBar();if(cur==='review')drawReview();else{drawCards();toast(`Added ${sheetQty>1?sheetQty+' × ':''}${it.name}`)}
+}
+
+// ----- review -----
+function drawReview(){
+  $('review').innerHTML=basket.length?basket.map((l,i)=>`<div class="rline" style="--c:var(${l.sec.c})"><span class="dot"></span>
+      <button data-edit="${i}" style="text-align:left"><div class="nm">${esc(l.name)}</div>${l.choice?`<div class="ch">${esc(l.choice)}</div>`:''}${l.unit!=null?`<div class="lp">${money(l.unit*l.q)}${l.q>1?` <small>(${money(l.unit)} each)</small>`:''}</div>`:''}${byName(l.name)&&groupsFor(byName(l.name)).length?'<div class="ch" style="color:var(--primary)">Change</div>':''}</button>
+      <div class="qtyRow"><button class="step" data-dec="${i}" aria-label="One less">−</button><b>${l.q}</b><button class="step" data-inc="${i}" aria-label="One more">+</button></div></div>`).join('')
+    :'<div class="center"><p style="font-size:24px;color:var(--muted)">Your order is empty.</p></div>';
+  if(basket.length){const t=orderTotal();$('review').insertAdjacentHTML('beforeend',`<div class="rtotal"><span>Total<small>Pay in cash at the counter${t.unpriced?` · ${t.unpriced} item${t.unpriced>1?'s':''} priced at the counter`:''}</small></span><b>${money(t.sum)}</b></div>`)}
+  $('bConfirm').disabled=!basket.length;
+  $('bConfirm').textContent=where==='eatin'?'Continue':'Place order';
+}
+
+// ----- tracker -----
+function drawPad(){
+  $('pad').innerHTML=[1,2,3,4,5,6,7,8,9,'Clear',0,'⌫'].map(k=>`<button data-k="${k}" ${k==='Clear'?'style="font-family:var(--f-head);font-size:24px"':''}>${k}</button>`).join('');
+  $('padShow').textContent=tracker;$('bPlace').disabled=!tracker;
+}
+
+// ----- place the order -----
+let placing=false;
+async function place(){
+  if(placing||!basket.length)return;
+  if(!live){showPaused();toast('Sorry, ordering is paused. Please order at the counter.');return}
+  placing=true;$('bPlace').disabled=true;$('bConfirm').disabled=true;
+  let num;try{const r=await fetch('api/order-number',{method:'POST'});if(!r.ok)throw 0;num=(await r.json()).number}catch(e){num=100+Math.floor(now()/1000)%900}
+  const id='k'+now().toString(36)+Math.random().toString(36).slice(2,6);
+  const t={id,num:'#'+num,tt:where==='eatin'?'TT#'+tracker:'TT#—',dest:where==='eatin'?'Eat in':'Takeaway',srv:'Kiosk',at:now(),prio:false,
+    note:'',hold:false,holdAt:null,heldMs:0,
+    ts:{boh:null,foh:null,fx:null,dx:null},complete:false,doneAt:null,ord:[],items:{}};
+  const lines=[...basket.filter(l=>l.s==='boh'),...basket.filter(l=>l.s==='foh'),...basket.filter(l=>l.drink).map(l=>({name:'Kids Drink · '+l.drink,s:'foh',q:l.q,mods:['With '+l.name]}))];
+  lines.forEach((l,i)=>{const k='i'+i;t.ord.push(k);t.items[k]={n:l.name,s:l.s,q:l.q,m:l.mods||(l.choice?[l.choice]:[]),price:l.unit==null?null:l.unit,done:false,ran:false,x:false}});
+  const tot=orderTotal();t.total=tot.sum;t.unpriced=tot.unpriced;t.pay='cash';
+  try{
+    const res=await fetch('api/tickets/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(t)});
+    if(!res.ok)throw 0;
+    $('doneNum').textContent=num;
+    $('doneNext').innerHTML=`<b>Please pay ${t.total?money(t.total)+' ':''}in cash at the counter</b>${t.unpriced?'Some items are priced at the counter. ':''}We've started making your order. `+
+      (where==='eatin'?`Take a seat and put tracker <b style="display:inline;font-size:inherit">${esc(tracker)}</b> on your table. We'll bring your order over.`:'We\'ll call your number when your order is ready.');
+    go('done');
+  }catch(e){toast("Sorry, we couldn't send your order. Please try again or order at the counter.")}
+  placing=false;$('bPlace').disabled=!tracker;$('bConfirm').disabled=!basket.length;
+}
+
+// ===== idle handling: if a customer walks away, clear the order for the next person =====
+let idleT=0,stillT=0;
+function poke(){
+  clearTimeout(idleT);clearInterval(stillT);$('still').hidden=true;
+  if(cur==='welcome'||cur==='done')return;
+  idleT=setTimeout(()=>{let n=20;$('stillCount').textContent=n;$('still').hidden=false;
+    stillT=setInterval(()=>{n--;$('stillCount').textContent=n;if(n<=0){clearInterval(stillT);go('welcome')}},1000)},IDLE_SECONDS*1000);
+}
+document.addEventListener('pointerdown',()=>{if($('still').hidden)poke()},true);
+
+let toastT;function toast(m){const el=$('toast');el.textContent=m;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>el.hidden=true,3200)}
+
+// ===== events =====
+$('sWelcome').onclick=()=>go('where');
+document.querySelectorAll('[data-where]').forEach(b=>b.onclick=()=>{where=b.dataset.where;go('menu')});
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
+$('bStartOver').onclick=()=>{const b=$('bStartOver');if(!total()){go('welcome');return}
+  if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Tap again to clear';setTimeout(()=>{b.dataset.arm='';b.textContent='Start over'},3000);return}
+  b.dataset.arm='';b.textContent='Start over';go('welcome')};
+$('sections').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;secIdx=+b.dataset.s;drawSections();drawCards()};
+$('cards').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const raw=SECTIONS[secIdx].items[+b.dataset.i];const it=byName(raw[0]);
+  if(OUT[it.name]){toast(`Sorry, ${it.name} is sold out.`);return}openSheet({...it,sec:SECTIONS[secIdx]})};
+$('sheet').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.up){upsellPick(b.dataset.up);return}if(b.dataset.nothanks){go('review');return}
+  if(b.dataset.o!=null&&sheetItem){const g=groupsFor(sheetItem)[+b.dataset.g];if(g){sheetSel[+b.dataset.g]=g.opts[+b.dataset.o];drawSheet()}}
+  else if(b.dataset.q){sheetQty=Math.max(1,Math.min(20,sheetQty+(+b.dataset.q)));drawSheet()}
+  else if(b.dataset.close)closeSheet();else if(b.dataset.add)commitSheet()};
+$('sheetBg').onclick=e=>{if(e.target.id==='sheetBg')closeSheet()};
+$('bViewOrder').onclick=()=>{if(total())toReview();else toast('Your order is empty. Tap an item to add it.')};
+$('bDone').onclick=()=>toReview();
+$('review').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.inc!=null)basket[+d.inc].q=Math.min(20,basket[+d.inc].q+1);
+  else if(d.dec!=null){basket[+d.dec].q--;if(basket[+d.dec].q<1)basket.splice(+d.dec,1)}
+  else if(d.edit!=null){const l=basket[+d.edit],it=byName(l.name);if(it&&groupsFor(it).length)openSheet({...it,sec:l.sec},+d.edit);return}
+  drawReview();drawBar()};
+$('bConfirm').onclick=()=>{if(!basket.length)return;if(where==='eatin')go('tracker');else place()};
+$('pad').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;
+  if(k==='Clear')tracker='';else if(k==='⌫')tracker=tracker.slice(0,-1);else if(tracker.length<3)tracker=(tracker+k).replace(/^0+(?=\d)/,'');
+  drawPad()};
+$('bPlace').onclick=place;
+$('bStill').onclick=()=>poke();
+setInterval(showPaused,1000);
+connect();
+if(/^https?:$/.test(location.protocol))fetch('api/menu',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(m=>{if(m&&m.items)applyMenu(m)}).catch(()=>{});
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+Photos for the self-order kiosk
+===============================
+Save each photo as a .jpg with exactly the file name on the left, in this folder (public/images).
+Only use photos you're allowed to use: your own, or official ones your manager or Tesco has given you.
+Wide photos work best (about 800 x 500 pixels). Items without a photo keep their coloured icon.
+New photos show up as soon as the kiosk screen is reloaded.
+
+festive-breakfast-brioche.jpg                      Festive Breakfast Brioche
+banoffee-pie-french-toast.jpg                      Banoffee Pie French Toast
+black-forest-french-toast.jpg                      Black Forest French Toast
+smoked-salmon-bagel-plate.jpg                      Smoked Salmon Bagel Plate
+buttered-mushrooms-on-sourdough.jpg                Buttered Mushrooms on Sourdough
+berry-and-granola-bowl.jpg                         Berry and Granola Bowl
+smashed-avocado-feta-and-sundried-tomatoes.jpg     Smashed Avocado, Feta & Sundried Tomatoes
+smashed-avocado-fried-egg-and-streaky-bacon.jpg    Smashed Avocado, Fried Egg & Streaky Bacon
+the-big-breakfast.jpg                              The Big Breakfast
+the-breakfast.jpg                                  The Breakfast
+veggie-breakfast.jpg                               Veggie Breakfast
+vegan-breakfast.jpg                                Vegan Breakfast
+freshly-smashed-avocado-on-sourdough.jpg           Freshly Smashed Avocado on Sourdough
+eggs-on-toast.jpg                                  Eggs on Toast
+breakfast-bap.jpg                                  Breakfast Bap
+breakfast-wrap.jpg                                 Breakfast Wrap
+ultimate-cheeseboard-roll.jpg                      Ultimate Cheeseboard Roll
+pigs-under-blankets-toastie.jpg                    Pigs Under Blankets Toastie
+melted-brie-and-cranberry-toastie.jpg              Melted Brie & Cranberry Toastie
+pigs-in-blankets-mac-and-cheese.jpg                Pigs in Blankets Mac & Cheese
+signature-mac-and-cheese.jpg                       Signature Mac & Cheese
+cream-of-tomato-soup.jpg                           Cream of Tomato Soup
+fried-chicken-and-crumpets.jpg                     Fried Chicken and Crumpets
+korean-crispy-chicken-burger.jpg                   Korean Crispy Chicken Burger
+chicken-and-bacon-club.jpg                         Chicken and Bacon Club
+halloumi-and-grain-bowl.jpg                        Halloumi and Grain Bowl
+korean-chicken-and-sticky-rice-bowl.jpg            Korean Chicken and Sticky Rice Bowl
+hot-honey-fried-chicken-wrap.jpg                   Hot Honey Fried Chicken Wrap
+southern-fried-chicken-and-cheese-wrap.jpg         Southern Fried Chicken and Cheese Wrap
+fish-finger-wrap.jpg                               Fish Finger Wrap
+crispy-chicken-and-bacon-caesar-salad.jpg          Crispy Chicken and Bacon Caesar Salad
+coronation-chicken-jacket-potato.jpg               Coronation Chicken Jacket Potato
+scampi-and-chips.jpg                               Scampi and Chips
+tuna-mayo-cheddar-and-spring-onion-toastie.jpg     Tuna Mayo, Cheddar & Spring Onion Toastie
+honey-roast-ham-and-cheddar-toastie.jpg            Honey Roast Ham and Cheddar Toastie
+cheddar-and-spring-onion-toastie.jpg               Cheddar and Spring Onion Toastie
+cheese-and-beans-jacket-potato.jpg                 Cheese and Beans Jacket Potato
+tuna-mayo-and-spring-onion-jacket-potato.jpg       Tuna Mayo and Spring Onion Jacket Potato
+kids-pancakes.jpg                                  Kids Pancakes
+kids-egg-and-soldiers.jpg                          Kids Egg and Soldiers
+kids-beans-and-soldiers.jpg                        Kids Beans and Soldiers
+kids-little-breakfast.jpg                          Kids' Little Breakfast
+kids-yogurt-and-fruit-bowl.jpg                     Kids Yogurt and Fruit Bowl
+kids-tomato-pasta.jpg                              Kids Tomato Pasta
+kids-pork-sausages.jpg                             Kids Pork Sausages
+kids-baked-chicken-strips.jpg                      Kids Baked Chicken Strips
+kids-omega-3-fish-fingers.jpg                      Kids Omega 3 Fish Fingers
+kids-mini-pizza.jpg                                Kids Mini Pizza
+kids-pick-n-mix.jpg                                Kids' Pick 'N' Mix
+americano.jpg                                      Americano
+espresso.jpg                                       Espresso
+latte.jpg                                          Latte
+cappuccino.jpg                                     Cappuccino
+mocha.jpg                                          Mocha
+flat-white.jpg                                     Flat White
+hot-chocolate.jpg                                  Hot Chocolate
+chai-latte.jpg                                     Chai Latte
+pot-of-tea.jpg                                     Pot of Tea

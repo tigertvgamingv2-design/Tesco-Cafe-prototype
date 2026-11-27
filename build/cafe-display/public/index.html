@@ -1,0 +1,1056 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>Café Kitchen Display</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+/* Layout: one-screen KDS — side switch + stats / ticket rail + all-day column / bump bar. Deliberately single dark theme (kitchen screen). */
+:root{
+  color-scheme:dark;
+  --bg:#0f1317; --panel:#161c22; --panel2:#1d252d; --line:#2b3540;
+  --fg:#eef2f6; --muted:#8b97a4;
+  --boh:#2c63d6; --foh:#0d8c80; --fx:#8a5a2b; --dx:#b23f78;
+  --side:var(--boh);
+  --slow:#e3a51a; --late:#e0453f; --ready:#2f9e5f; --prio:#7b2fd0; --ink-prio:#fff;
+  --ink-on-slow:#1a1300; --ink-side:#fff; --ink-late:#fff; --ink-ready:#fff;
+  --m-add:#7ef0b4; --m-no:#ffa04a; --m-opt:#d3dbe3;
+  --f-tk:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --f-num:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  --tk-size:21px;
+}
+body[data-side="boh"]{--side:var(--boh)}
+body[data-side="foh"]{--side:var(--foh);--bg:#0e1514;--panel:#141d1c;--panel2:#1a2725;--line:#29403c}
+body[data-side="fx"]{--side:var(--fx);--bg:#15110d;--panel:#1e1813;--panel2:#282019;--line:#43362a}
+body[data-side="dx"]{--side:var(--dx);--bg:#161014;--panel:#1f161c;--panel2:#291d25;--line:#45303d}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-tk);overflow:hidden}
+.app{height:100%;display:grid;grid-template-rows:auto 1fr auto;padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px));gap:8px;padding-block:8px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,.tk:focus-visible{outline:3px solid #fff;outline-offset:2px}
+
+/* top bar */
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;min-width:0;border-bottom:4px solid var(--side);padding-bottom:8px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{background:var(--panel2);border:2px solid var(--line);border-radius:6px;padding:6px 18px;font-size:22px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;display:flex;gap:10px;align-items:center;line-height:1}
+.tab small{display:block;font-size:12px;font-weight:600;letter-spacing:.1em;opacity:.8;margin-top:2px}
+.tab[aria-pressed="true"]{background:var(--side);border-color:var(--side);color:var(--ink-side)}
+.tab[data-st="fx"],.tab[data-st="dx"]{border-style:dashed}
+.tab .c{font-family:var(--f-num);font-size:16px;background:rgba(0,0,0,.3);border-radius:4px;padding:2px 7px}
+.key{display:flex;gap:10px;font-size:15px;font-weight:700;letter-spacing:.04em;flex-wrap:wrap}
+.key .a{color:var(--m-add)} .key .n{color:var(--m-no)} .key .o{color:var(--m-opt)}
+.stats{display:flex;gap:18px;margin-left:auto;flex-wrap:wrap;align-items:baseline}
+.stat{display:flex;gap:6px;align-items:baseline;font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.stat b{font-family:var(--f-num);font-size:20px;color:var(--fg);font-weight:700}
+.stat.slow b{color:var(--slow)} .stat.late b{color:var(--late)}
+.clock{font-family:var(--f-num);font-size:22px;font-weight:700}
+.demo{font-size:12px;letter-spacing:.1em;text-transform:uppercase;border:1px dashed var(--muted);color:var(--muted);border-radius:4px;padding:2px 6px}
+
+/* main */
+.main{display:grid;grid-template-columns:1fr 240px;gap:8px;min-height:0}
+/* No scrolling: tickets that don't fit are held back until earlier ones are bumped. */
+.rail{overflow:hidden;min-height:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(var(--tk-size)*12),1fr));gap:10px;align-items:start;align-content:start;padding:2px}
+.more{background:var(--slow);color:var(--ink-on-slow);font-weight:700;font-size:18px;letter-spacing:.04em;text-transform:uppercase;border-radius:4px;padding:2px 10px;animation:none}
+.empty{grid-column:1/-1;color:var(--muted);font-size:24px;padding:60px 20px;text-align:center}
+
+.tk{background:var(--panel);border:2px solid var(--line);border-radius:6px;font-size:var(--tk-size);display:flex;flex-direction:column;min-width:0}
+.tk.sel{border-color:#fff;box-shadow:0 0 0 2px #fff}
+.tk header{background:var(--side);color:var(--ink-side);padding:5px 8px 6px;display:grid;grid-template-columns:auto 1fr auto;gap:0 8px;align-items:center;border-radius:3px 3px 0 0}
+.tk.slow header{background:var(--slow);color:var(--ink-on-slow)}
+.tk.late header{background:var(--late);color:var(--ink-late)}
+.tk.late{animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{border-color:var(--late)}}
+/* Priority: the whole ticket turns purple. Slow/late still show on the timer chip. */
+.tk.prio{background:color-mix(in srgb, var(--prio) 38%, var(--panel));border-color:var(--prio)}
+.tk.prio header{background:var(--prio);color:var(--ink-prio)}
+.tk.prio .it:hover{background:color-mix(in srgb, var(--prio) 50%, var(--panel))}
+.tk.prio .it+.it{border-top-color:color-mix(in srgb, var(--prio) 60%, var(--panel))}
+.tk.prio.slow .timer{background:var(--slow);color:var(--ink-on-slow);border-radius:4px;padding:0 6px}
+.tk.prio.late .timer{background:var(--late);color:var(--ink-late);border-radius:4px;padding:0 6px}
+.pos{font-family:var(--f-num);font-weight:700;font-size:.8em;background:rgba(0,0,0,.35);color:#fff;border-radius:4px;padding:0 6px;grid-row:span 2}
+.timer{font-family:var(--f-num);font-weight:700;font-size:1.15em;text-align:right;grid-row:span 2}
+.dest{font-weight:700;font-size:1.2em;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta{font-family:var(--f-num);font-size:.6em;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.flags{display:flex;flex-wrap:wrap;gap:4px;padding:6px 8px 0}
+.flag{font-size:.7em;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border-radius:3px;padding:1px 6px}
+.flag.prio{background:#fff;color:#111}
+.flag.type{border:1px solid var(--fg);color:var(--fg)}
+.flag.other{border:1px dashed var(--muted);color:var(--muted)}
+.flag.other.ok{border:1px solid var(--ready);color:var(--ready)}
+.items{list-style:none;margin:0;padding:4px 0}
+.it{padding:5px 8px;cursor:pointer;border-left:4px solid transparent;line-height:1.2}
+.it+.it{border-top:1px solid var(--line)}
+.it:hover{background:var(--panel2)}
+.it .row{display:flex;gap:8px;align-items:baseline}
+.it .q{font-family:var(--f-num);font-weight:700;font-size:.9em;min-width:1.4em}
+.it .q.multi{background:var(--fg);color:var(--bg);border-radius:3px;text-align:center;padding:0 3px}
+.it .nm{font-weight:700;flex:1;min-width:0;font-size:1.05em}
+.it .mods{list-style:none;margin:2px 0 0;padding:0 0 0 2.1em;font-size:.92em;display:grid;gap:1px}
+.mods .m-add{color:var(--m-add);font-weight:700}
+.mods .m-no{color:var(--m-no);font-weight:700;letter-spacing:.02em}
+.mods .m-opt{color:var(--m-opt);font-weight:500}
+.it.struck .nm,.it.struck .mods{text-decoration:line-through;opacity:.4}
+.agebar{grid-column:1/-1;height:4px;background:rgba(0,0,0,.3);border-radius:2px;margin-top:4px;overflow:hidden}
+.agebar i{display:block;height:100%;background:currentColor;opacity:.75;transition:width 1s linear}
+.tk.new{box-shadow:0 0 0 3px var(--side)}
+.tk.new .dest::after{content:"NEW";font-family:var(--f-num);font-size:.5em;background:#fff;color:#111;border-radius:3px;padding:1px 5px;margin-left:8px;vertical-align:middle}
+.note{margin:6px 8px 0;padding:3px 8px;border:1px dashed var(--fg);border-radius:4px;font-weight:700;font-size:.85em;line-height:1.2}
+/* recall panel */
+.rtools{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.rtools input{flex:1 1 220px;min-width:0;font:inherit;font-size:20px;font-family:var(--f-num);background:var(--bg);color:var(--fg);border:2px solid var(--line);border-radius:8px;padding:8px 12px;width:auto}
+.rlist{display:grid;gap:8px;max-height:min(56vh,620px);overflow-y:auto;padding-right:4px}
+.rcard{border:2px solid var(--line);border-radius:10px;padding:10px 14px;background:var(--panel2);cursor:pointer;display:grid;gap:5px}
+.rcard:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+.rcard.on{border-color:var(--fg);background:var(--panel)}
+.rtop{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+.rdest{font-size:24px;line-height:1.1}
+.rnum,.rago{font-family:var(--f-num);font-size:14px;color:var(--muted)}
+.rago{margin-left:auto}
+.ritems{font-size:17px;line-height:1.3}
+.ritems i{font-style:normal;color:var(--muted)}
+.rst{display:flex;gap:6px;flex-wrap:wrap}
+.rst .flag{font-size:13px}
+.dlg .rgo{justify-self:start;background:var(--ready);border-color:var(--ready);color:var(--ink-ready);padding:12px 22px;font-size:20px;letter-spacing:.06em;text-transform:uppercase}
+.rwarn{color:var(--slow)!important;font-weight:700}
+.rnone{font-size:18px}
+.pinShow{font-family:var(--f-num);font-size:44px;text-align:center;letter-spacing:.3em;border-bottom:3px solid var(--fg);min-height:64px;line-height:60px}
+.pinPad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.dlg .pinPad button{font-family:var(--f-num);font-size:26px;padding:14px 0}
+.dlg .pinOk{background:var(--ready);border-color:var(--ready);color:var(--ink-ready)}
+.menuLink{display:inline-block;color:var(--fg);font-weight:700;font-size:18px;border:2px solid var(--line);border-radius:6px;padding:8px 14px;text-decoration:none}
+.cont{font-family:var(--f-num);font-size:.6em;background:rgba(0,0,0,.35);color:#fff;border-radius:3px;padding:1px 5px;vertical-align:middle}
+.contnext{text-align:center;font-size:.75em;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border:1px dashed var(--line);border-radius:4px;padding:5px}
+.tk footer{margin-top:auto;padding:6px 8px 8px}
+.bump{width:100%;background:var(--ready);border:0;border-radius:4px;color:var(--ink-ready);font-weight:700;font-size:.95em;letter-spacing:.08em;text-transform:uppercase;padding:7px}
+.bump:active{filter:brightness(1.2)}
+
+.allday{background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow-y:auto;min-height:0;display:flex;flex-direction:column}
+.allday h2{margin:0;padding:8px 10px;font-size:16px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel)}
+.allday ol{list-style:none;margin:0;padding:4px 0}
+.allday li{display:flex;gap:10px;padding:4px 10px;font-size:19px;font-weight:600;align-items:baseline}
+.allday li b{font-family:var(--f-num);min-width:2ch;text-align:right;font-size:21px}
+.allday li.hot b{color:var(--slow)}
+.allday li span{min-width:0;overflow-wrap:anywhere}
+
+/* bottom bar */
+.bar{display:flex;gap:6px;overflow-x:auto;padding-bottom:env(safe-area-inset-bottom,0px)}
+.bar button{flex:0 0 auto;border-radius:6px;padding:10px 16px;font-size:18px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;background:var(--panel2);border:1px solid var(--line)}
+.bar .go{background:var(--ready);border-color:var(--ready);color:var(--ink-ready);min-width:170px;font-size:22px}
+.bar .on{background:var(--fg);color:var(--bg)}
+.bar small{display:block;font-size:11px;font-weight:600;opacity:.75;letter-spacing:.08em}
+.bar .sp{flex:1 0 8px}
+
+/* settings */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:grid;place-items:center;z-index:20;padding:16px}
+.dlg{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:20px;width:min(560px,100%);display:grid;gap:12px;font-size:18px;max-height:100%;overflow:auto}
+.dlg h2{margin:0;font-size:24px}
+.dlg h3{margin:4px 0 0;font-size:15px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.dlg label{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.dlg input,.dlg select{font:inherit;font-family:var(--f-num);background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:4px 8px;width:120px}
+.dlg .btns{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
+.dlg button{border:1px solid var(--line);background:var(--panel2);border-radius:6px;padding:8px 14px;font-weight:700}
+.dlg .danger{background:#5a1f22;border-color:#8a2d31}
+.dlg input[type="color"]{width:58px;height:34px;padding:2px;cursor:pointer}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px 16px}
+.cgrid label{font-size:16px}
+.dlg p{margin:0;color:var(--muted);font-size:15px}
+.toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 16px;border-radius:6px;font-weight:700;font-size:18px;z-index:30}
+/* ---- service tools: hold, out of stock, find, swipe, busy, link ---- */
+.tk{touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.tk.held{opacity:.72}
+.tk.held header{background:var(--muted)!important;color:#111!important}
+.tk.found{outline:4px solid var(--slow);outline-offset:2px}
+.tk.dim{opacity:.28}
+.tk.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.it.out .nm{color:var(--late);text-decoration:line-through}
+.outchip{background:var(--late);color:#fff;font-size:.6em;font-weight:700;border-radius:3px;padding:1px 6px;letter-spacing:.06em;align-self:center}
+.flag.out{background:var(--late);color:#fff}
+.flag.hold{background:var(--muted);color:#111}
+.bump.warn{background:var(--late);color:var(--ink-late)}
+.bump.fire{background:var(--slow);color:var(--ink-on-slow)}
+.glove .bump{padding:16px;font-size:1.15em}
+.glove .bar button{padding:16px 22px;font-size:21px}
+.pill{font-size:14px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border-radius:4px;padding:3px 8px;white-space:nowrap}
+.busy-q{background:var(--ready);color:var(--ink-ready)}
+.busy-b{background:var(--slow);color:var(--ink-on-slow)}
+.busy-s{background:var(--late);color:var(--ink-late)}
+.link{border:1px solid var(--muted);color:var(--muted)}
+.link.live{border-color:var(--ready);color:var(--ready)}
+.link.bad{border-color:var(--late);color:var(--late)}
+.find{display:flex;gap:4px;align-items:center}
+.find input{font:inherit;font-size:20px;font-family:var(--f-num);background:var(--bg);color:var(--fg);border:2px solid var(--slow);border-radius:6px;padding:4px 8px;width:min(230px,60vw)}
+.find button{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-weight:700}
+.allday li.isout span{color:var(--late);text-decoration:line-through}
+.empty .go{margin-top:18px;background:var(--ready);color:var(--ink-ready);border:0;border-radius:6px;padding:12px 22px;font-size:20px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+.dlg.wide{width:min(780px,100%)}
+.dlg input[type="checkbox"]{width:24px;height:24px}
+.picks{display:grid;gap:6px}
+.dlg label.pick{justify-content:flex-start;background:var(--panel2);border-radius:6px;padding:8px 10px;cursor:pointer}
+.pick em{margin-left:auto;color:var(--muted);font-style:normal;font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.dlg .chip.on,.dlg .tog.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.togs{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px}
+.dlg .tog{text-align:left;font-weight:600}
+.dlg .tog.on{background:var(--late);border-color:var(--late);color:#fff}
+.dlg .tog.on::after{content:" · OUT"}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.tile{background:var(--panel2);border-radius:6px;padding:10px 12px}
+.tile b{display:block;font-family:var(--f-num);font-size:28px;line-height:1.1}
+.tile span{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.tile.bad b{color:var(--late)} .tile.warn b{color:var(--slow)} .tile.good b{color:var(--ready)}
+.rep{margin:0;padding-left:1.6em;columns:2;column-gap:28px;font-size:17px}
+.rep li{break-inside:avoid;padding:1px 0}
+.rep li b{font-family:var(--f-num)}
+
+@media (max-width:760px){
+  .main{grid-template-columns:1fr}
+  .allday{display:none}
+  .main.show-ad .allday{display:flex;max-height:40vh;order:-1}
+  .main.show-ad{grid-template-rows:auto 1fr}
+  .stats{margin-left:0}
+  .rep{columns:1}
+}
+/* connection lost: covers the screen so nobody works from out-of-date tickets, and goes away by itself when the server is back */
+.lost{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:rgba(0,0,0,.72);padding:16px}
+.lost .card{background:var(--panel);border:3px solid var(--late);border-radius:10px;padding:28px 32px;width:min(560px,100%);text-align:center;display:grid;gap:12px}
+.lost h2{margin:0;font-size:40px;letter-spacing:.04em;text-transform:uppercase;color:var(--late)}
+.lost p{margin:0;font-size:20px;color:var(--fg)}
+.lost .sub{font-size:16px;color:var(--muted)}
+.lost .dots::after{content:"";animation:dots 1.5s steps(4) infinite}
+@keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+.lost button{justify-self:center;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:12px 22px;font-size:20px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+@media (prefers-reduced-motion:reduce){.lost .dots::after{animation:none;content:"..."}}
+@media (prefers-reduced-motion:reduce){.tk.late{animation:none;border-color:var(--late)}.agebar i{transition:none}.tk.shake{animation:none}}
+</style>
+
+<div class="app">
+  <div class="top">
+    <div class="tabs" id="tabs"></div>
+    <div class="key" aria-label="Colour key"><span class="o">Choice</span><span class="n">NO remove</span></div>
+    <div class="find" id="findBox" hidden><input id="iFind" type="search" placeholder="Table, ticket or tracker" autocomplete="off" aria-label="Find a table, ticket or tracker number"><button type="button" id="bFindX" aria-label="Close search">✕</button></div>
+    <div class="stats">
+      <span class="pill link" id="link">This screen only</span>
+      <span class="pill" id="busy">Quiet</span>
+      <span class="more" id="more" hidden></span>
+      <span class="demo" id="demo">Demo orders</span>
+      <span class="stat">Open <b id="sOpen">0</b></span>
+      <span class="stat">Made <b id="sMade">0</b></span>
+      <span class="stat slow">Slow <b id="sSlow">0</b></span>
+      <span class="stat late">Late <b id="sLate">0</b></span>
+      <span class="stat"><span id="avgLbl">Avg</span> <b id="sAvg">--:--</b></span>
+      <span class="clock" id="clock">--:--</span>
+    </div>
+  </div>
+  <div class="main" id="main">
+    <div class="rail" id="rail"></div>
+    <aside class="allday"><h2 id="adTitle">All day</h2><ol id="ad"></ol></aside>
+  </div>
+  <div class="bar" id="bar">
+    <button class="go" id="bBump">Bump<small>Enter / swipe →</small></button>
+    <button id="bPrev">◀<small>Left</small></button>
+    <button id="bNext">▶<small>Right</small></button>
+    <button id="bRecall">Recall<small>R = last</small></button>
+    <button id="bPrio">Priority<small>P</small></button>
+    <button id="bHold">Hold / Fire<small>H</small></button>
+    <button id="bRemake">Remake<small>M</small></button>
+    <button id="bFind">Find<small>F</small></button>
+    <button id="bOut">Out of stock<small>O</small></button>
+    <button id="bReport">Report</button>
+    <span class="sp"></span>
+    <button id="bAD">All day</button>
+    <button id="bFeed">Feed<small id="feedLbl">Off</small></button>
+    <button id="bAdd">+ Order<small>N</small></button>
+    <button id="bBig">+ Big order<small>B</small></button>
+    <button id="bSound">Sound<small id="sndLbl">Off</small></button>
+    <button id="bFull">Full<small>screen</small></button>
+    <button id="bSet">Setup</button>
+  </div>
+</div>
+
+<div class="ov" id="ov" hidden>
+  <form class="dlg" id="dlg">
+    <h2>Setup</h2>
+    <p>These settings are for this screen only.</p>
+    <h3>Kitchen (BOH) food</h3>
+    <label for="iSlow">Slow after (min)<input id="iSlow" type="number" min="1" max="60" step="0.5"></label>
+    <label for="iLate">Late after (min)<input id="iLate" type="number" min="1" max="90" step="0.5"></label>
+    <h3>Front (FOH) drinks</h3>
+    <label for="iFSlow">Slow after (min)<input id="iFSlow" type="number" min="0.5" max="30" step="0.5"></label>
+    <label for="iFLate">Late after (min)<input id="iFLate" type="number" min="0.5" max="30" step="0.5"></label>
+    <h3>Food run &amp; Drinks run (time since ready)</h3>
+    <label for="iRSlow">Slow after (min)<input id="iRSlow" type="number" min="0.5" max="30" step="0.5"></label>
+    <label for="iRLate">Late after (min)<input id="iRLate" type="number" min="0.5" max="30" step="0.5"></label>
+    <h3>Screen</h3>
+    <label for="iSize">Ticket text<select id="iSize"><option value="17">Small</option><option value="21">Medium</option><option value="25">Large</option><option value="30">Extra large</option></select></label>
+    <label for="iGlove">Big buttons for gloves<input id="iGlove" type="checkbox"></label>
+    <label for="iSwipe">Swipe a ticket right to bump it<input id="iSwipe" type="checkbox"></label>
+    <h3>Colours</h3>
+    <label for="iTheme">Theme<select id="iTheme"><option value="default">Standard</option><option value="contrast">High contrast</option><option value="cb">Colour-blind friendly</option><option value="warm">Warm</option><option value="custom" hidden>Custom</option></select></label>
+    <div class="cgrid" id="colors"></div>
+    <button type="button" id="bResetCol">Reset colours</button>
+    <h3>Orders</h3>
+    <p id="linkNote"></p>
+    <a id="aMenu" class="menuLink" href="manage" target="_blank" rel="noopener" hidden>Open the menu editor ↗</a>
+    <p>BOH makes the food and bumps it to Food run. FOH makes the drinks and bumps them to Drinks run. Runners tap Delivered once it is on the table. Keys: 1–9 select, Enter bump, R recall, P priority, H hold, M remake, F find, O out of stock, Tab next screen, Esc close.</p>
+    <div class="btns">
+      <button type="button" id="bDemo">Load demo orders</button>
+      <button type="button" class="danger" id="bReset">Clear service</button>
+      <button type="submit">Done</button>
+    </div>
+  </form>
+</div>
+<div class="ov" id="mov" hidden>
+  <div class="dlg" id="mdlg" role="dialog" aria-labelledby="mTitle">
+    <h2 id="mTitle"></h2>
+    <div id="mBody" style="display:grid;gap:12px"></div>
+    <div class="btns" id="mAct"></div>
+  </div>
+</div>
+<div class="lost" id="lost" hidden role="alertdialog" aria-labelledby="lostT">
+  <div class="card">
+    <h2 id="lostT">Connection lost</h2>
+    <p class="dots">Waiting for the café server to come back</p>
+    <p class="sub" id="lostSub">Keep this screen open. It reconnects by itself as soon as the server is running again.</p>
+    <p class="sub" id="lostHint">If it doesn't come back, check the black server window is open on the main computer.</p>
+    <button type="button" id="bLostRetry">Try now</button>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(function(){
+const $=s=>document.getElementById(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SIDES=[['boh','BOH','Kitchen · food'],['foh','FOH','Front · drinks'],['fx','Food run','Expo · to tables'],['dx','Drinks run','Expo · to tables']];
+const SNAME={boh:'Kitchen',foh:'Drinks',fx:'Food run',dx:'Drinks run'};
+const EMPTY={boh:'No open food orders. New orders appear here as soon as they are sent.',foh:'No open drinks orders. New orders appear here as soon as they are sent.',
+  fx:'No food waiting to go out. Food appears here when the kitchen bumps it.',dx:'No drinks waiting to go out. Drinks appear here when FOH bumps them.'};
+// Tesco Café menu as published (breakfast, lunch, kids, drinks). "a|b|c" = a choice the menu offers; one is always picked.
+let MENU=[
+ // Breakfast
+ ['Festive Breakfast Brioche','boh',[]],
+ ['Banoffee Pie French Toast','boh',[]],
+ ['Black Forest French Toast','boh',[]],
+ ['Smoked Salmon Bagel Plate','boh',[]],
+ ['Buttered Mushrooms on Sourdough','boh',[]],
+ ['Berry and Granola Bowl','boh',[]],
+ ['Smashed Avocado, Feta & Sundried Tomatoes','boh',[]],
+ ['Smashed Avocado, Fried Egg & Streaky Bacon','boh',[]],
+ ['The Big Breakfast','boh',[]],
+ ['The Breakfast','boh',[]],
+ ['Veggie Breakfast','boh',[]],
+ ['Vegan Breakfast','boh',[]],
+ ['Freshly Smashed Avocado on Sourdough','boh',[]],
+ ['Eggs on Toast','boh',['Poached|Fried|Scrambled']],
+ ['Breakfast Bap','boh',['Bacon|Pork Sausage|Veggie Sausage|Egg']],
+ ['Breakfast Wrap','boh',[]],
+ // Lunch
+ ['Ultimate Cheeseboard Roll','boh',[]],
+ ['Pigs Under Blankets Toastie','boh',[]],
+ ['Melted Brie & Cranberry Toastie','boh',[]],
+ ['Pigs in Blankets Mac & Cheese','boh',[]],
+ ['Signature Mac & Cheese','boh',[]],
+ ['Cream of Tomato Soup','boh',[]],
+ ['Fried Chicken and Crumpets','boh',[]],
+ ['Korean Crispy Chicken Burger','boh',[]],
+ ['Chicken and Bacon Club','boh',[]],
+ ['Halloumi and Grain Bowl','boh',[]],
+ ['Korean Chicken and Sticky Rice Bowl','boh',[]],
+ ['Hot Honey Fried Chicken Wrap','boh',[]],
+ ['Southern Fried Chicken and Cheese Wrap','boh',[]],
+ ['Fish Finger Wrap','boh',[]],
+ ['Crispy Chicken and Bacon Caesar Salad','boh',[]],
+ ['Coronation Chicken Jacket Potato','boh',[]],
+ ['Scampi and Chips','boh',['Garden Peas|Mushy Peas']],
+ ['Tuna Mayo, Cheddar & Spring Onion Toastie','boh',[]],
+ ['Honey Roast Ham and Cheddar Toastie','boh',[]],
+ ['Cheddar and Spring Onion Toastie','boh',[]],
+ ['Cheese and Beans Jacket Potato','boh',[]],
+ ['Tuna Mayo and Spring Onion Jacket Potato','boh',[]],
+ // Kids' breakfast
+ ['Kids Pancakes','boh',['Honey|Honey & Banana|Honey & Blueberries']],
+ ['Kids Egg and Soldiers','boh',[]],
+ ['Kids Beans and Soldiers','boh',[]],
+ ["Kids' Little Breakfast",'boh',['Bacon|Sausage']],
+ ['Kids Yogurt and Fruit Bowl','boh',['Banana|Blueberries']],
+ // Kids' lunch meal deal mains (the menu page doesn't list the sides, veggies or drinks)
+ ['Kids Tomato Pasta','boh',[]],
+ ['Kids Pork Sausages','boh',[]],
+ ['Kids Baked Chicken Strips','boh',[]],
+ ['Kids Omega 3 Fish Fingers','boh',[]],
+ ['Kids Mini Pizza','boh',[]],
+ // Kids' Pick 'N' Mix: 1 sandwich, 1 drink, 2 snacks and 1 piece of fruit, picked from the front counter (Tesco does not list the items; they vary by café)
+ ["Kids' Pick 'N' Mix",'foh',[]],
+ // Drinks
+ ['Americano','foh',[]],
+ ['Espresso','foh',[]],
+ ['Latte','foh',[]],
+ ['Cappuccino','foh',[]],
+ ['Mocha','foh',[]],
+ ['Flat White','foh',[]],
+ ['Hot Chocolate','foh',[]],
+ ['Chai Latte','foh',[]],
+ ['Pot of Tea','foh',[]],
+];
+let FOOD=MENU.filter(m=>m[1]==='boh'), DRINK=MENU.filter(m=>m[1]==='foh');
+// The menu managers edit at /manage (café server only); the list above is the fallback.
+function applyMenuK(m){
+  if(!m||!Array.isArray(m.items))return;
+  const list=m.items.filter(i=>i&&i.name&&i.on!==false).map(i=>[i.name,i.station==='foh'?'foh':'boh',Array.isArray(i.choices)?i.choices:[]]);
+  if(!list.length)return;MENU=list;FOOD=MENU.filter(x=>x[1]==='boh');DRINK=MENU.filter(x=>x[1]==='foh');
+}
+const NOTES=['High chair needed','Kids food first please','Customer has mobility needs · bring to table','Extra napkins','In a rush · on lunch break','Cutlery for 4','Bring drinks first'];
+const SERVERS=['Jo','Amir','Kasia','Dev','Sam','Priya','Tom'];
+const REASONS=['Wrong order','Dropped','Cold','Customer changed mind','Missing item'];
+const r=n=>Math.floor(Math.random()*n), pick=a=>a[r(a.length)], uid=()=>Math.random().toString(36).slice(2,10), now=()=>Date.now();
+const fmt=ms=>{const t=Math.max(0,Math.floor(ms/1000));const m=Math.floor(t/60),s=t%60;return (m>99?m:String(m).padStart(2,'0'))+':'+String(s).padStart(2,'0')};
+const hm=ms=>{const d=new Date(ms);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+
+// ---------- this screen's settings (kept on this device) ----------
+const SKEY='kds-screen-v1', LKEY='kds-local-v1';
+function lsGet(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+const C=Object.assign({station:'boh',slow:5,late:10,fslow:2,flate:4,rslow:1,rlate:2,size:21,feed:null,colors:{},theme:'default',glove:false,swipe:true},lsGet(SKEY)||{});
+const saveC=()=>lsSet(SKEY,C);
+
+// ---------- orders: shared between linked screens, or kept on this screen ----------
+// Ticket body: {id,num,tt,dest,srv,at,prio,note,hold,holdAt,heldMs,ts:{boh,foh,fx,dx},complete,doneAt,ord:[itemId],items:{itemId:{n,s,q,m,a,done,ran,x,ack}}}
+// Items are a map so two screens updating different items of one order merge instead of overwriting each other.
+let T={}, OUT={}, db=null, linkState=((window.claude&&window.claude.use)||/^https?:$/.test(location.protocol))?'connecting':'local', canWrite=true;
+// ---- café server mode: when this page is served by server.js, every screen on the network shares orders through it ----
+let viaServer=false, serverInfo=null;
+async function api(method,url,body,hdrs){
+  let res;try{res=await fetch(url,{method,headers:Object.assign({'Content-Type':'application/json'},hdrs||{}),body:body===undefined?undefined:JSON.stringify(body),cache:'no-store'})}
+  catch(e){throw {code:'unavailable'}}
+  if(!res.ok){let j={};try{j=await res.json()}catch(e){}throw {code:j.code||'unavailable',message:j.message||''}}
+  return res;
+}
+const SERVER_DB={doc:p=>({set:b=>api('PUT','api/'+p,b),update:b=>api('PATCH','api/'+p,b),delete:()=>api('DELETE','api/'+p)})};
+const outMap=raw=>{const o={};Object.values(raw||{}).forEach(v=>{if(v&&v.out)o[v.name]=true});return o};
+async function tryServer(){
+  if(!/^https?:$/.test(location.protocol))return false;
+  let s;try{const res=await fetch('api/state',{cache:'no-store'});if(!res.ok)return false;s=await res.json()}catch(e){return false}
+  if(!s||typeof s.tickets!=='object')return false;
+  db=SERVER_DB;viaServer=true;T=s.tickets;rawOut=s.out||{};OUT=outMap(rawOut);
+  if(C.feed==null)C.feed='off';schedule();linkState='live';render();
+  fetch('api/info').then(r=>r.json()).then(i=>{serverInfo=i}).catch(()=>{});
+  openStream();
+  fetch('api/menu',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(applyMenuK).catch(()=>{});
+  return true;
+}
+// ---- staying connected: if the server window is closed, keep trying until it is back ----
+let rawOut={},es=null,retryT=0,retryN=0;
+function openStream(){
+  clearTimeout(retryT);retryT=0;
+  try{if(es)es.close()}catch(e){}
+  es=new EventSource('api/events');
+  // On (re)connect the server sends everything; changes made here while offline are put back on top until they are sent.
+  es.addEventListener('state',e=>{const v=JSON.parse(e.data);T=v.tickets||{};rawOut=v.out||{};OUT=outMap(rawOut);reapplyPending();retryN=0;linkState='live';kickQueue();renderRemote()});
+  es.addEventListener('menu',e=>{try{applyMenuK(JSON.parse(e.data))}catch(err){}});
+  es.addEventListener('ticket',e=>{const v=JSON.parse(e.data);if(v.data)T[v.id]=v.data;else delete T[v.id];reapplyPending(v.id);renderRemote()});
+  es.addEventListener('out',e=>{const v=JSON.parse(e.data);if(v.data)rawOut[v.id]=v.data;else delete rawOut[v.id];OUT=outMap(rawOut);reapplyPending();renderRemote()});
+  es.onopen=()=>{retryN=0};
+  es.onerror=()=>{
+    if(linkState!=='slow'){linkState='slow';render()}
+    // The browser retries by itself; if it gives up, start again ourselves (1s, 2s, 4s … up to every 10s).
+    if(es.readyState===2&&!retryT){retryN++;retryT=setTimeout(openStream,Math.min(10000,1000*2**Math.min(retryN,4)))}
+  };
+}
+let lostSince=0,lostShown=false;
+function updateLost(){
+  if(!viaServer)return;
+  const down=linkState==='slow'||linkState==='lost';
+  if(down&&!lostSince)lostSince=now();
+  if(!down)lostSince=0;
+  const show=down&&now()-lostSince>=2000;
+  if(show){const n=outbox.length,el=$('lostSub');const t=n?`${n} change${n>1?'s':''} made on this screen will be sent when it reconnects.`:'Keep this screen open. It reconnects by itself as soon as the server is running again.';if(el.textContent!==t)el.textContent=t}
+  if(show!==lostShown){lostShown=show;$('lost').hidden=!show;if(!show)toast('Reconnected · screens linked again')}
+}
+function reconnectNow(){if(!viaServer||linkState==='live')return;retryN=0;openStream();kickQueue();toast('Reconnecting…')}
+let wq=Promise.resolve();
+const outbox=[];let kick=null; // changes made on this screen that the server hasn't confirmed yet
+const wait=ms=>new Promise(res=>{const t=setTimeout(res,ms);kick=()=>{clearTimeout(t);res()}});
+function kickQueue(){if(kick){const k=kick;kick=null;k()}}
+function enqueue(fn,op){
+  if(op)outbox.push(op);
+  const run=async()=>{
+    for(let n=0;;n++){
+      try{return await fn()}
+      catch(e){
+        const offline=e&&e.code==='unavailable';
+        if(offline&&viaServer){if(n===0)render();await wait(Math.min(10000,800*2**Math.min(n,4)));continue} // keep it until the server is back
+        if(offline&&n===0){await wait(400+r(600));continue}
+        throw e;
+      }
+    }
+  };
+  wq=wq.then(run).catch(writeErr).finally(()=>{if(op){const i=outbox.indexOf(op);if(i>=0)outbox.splice(i,1);render()}});return wq;
+}
+function reapplyPending(id){outbox.forEach(op=>{if(!id||op.id===id)op.apply()})}
+function writeErr(e){
+  const c=e&&e.code;
+  if(c==='invalid_argument'){canWrite=false;toast('This screen can view orders but not change them. Ask the owner for Contributor access.');render()}
+  else if(c==='quota_exceeded')toast('Order storage is full. Use Setup → Clear service.');
+  else if(c==='revoked'){linkState='lost';render()}
+  else toast("Couldn't save that change. Check the connection.");
+}
+function merge(a,b){for(const k in b){const v=b[k];
+  if(v&&typeof v==='object'&&!Array.isArray(v)&&a[k]&&typeof a[k]==='object'&&!Array.isArray(a[k]))merge(a[k],v);
+  else a[k]=(v&&typeof v==='object')?JSON.parse(JSON.stringify(v)):v}return a}
+const keepLocal=()=>{if(!db)lsSet(LKEY,{T,OUT})};
+function patch(id,p){if(!T[id])return;if(!canWrite){toast('This screen can only view orders.');return}
+  merge(T[id],p);render();if(db)enqueue(()=>db.doc('tickets/'+id).update(p),{id,apply:()=>{if(T[id])merge(T[id],JSON.parse(JSON.stringify(p)))}});else keepLocal()}
+function create(list){if(!canWrite){toast('This screen can only view orders.');return}
+  list.forEach(t=>T[t.id]=t);render();if(db)list.forEach(t=>{const copy=JSON.parse(JSON.stringify(t));enqueue(()=>db.doc('tickets/'+t.id).set(t),{id:t.id,apply:()=>{if(!T[t.id])T[t.id]=JSON.parse(JSON.stringify(copy))}})});else keepLocal()}
+const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+function setOut(name,on){if(!canWrite)return;if(on)OUT[name]=true;else delete OUT[name];render();
+  if(db)enqueue(()=>db.doc('out/'+slug(name)).set({name,out:!!on}),{id:'out:'+name,apply:()=>{if(on)OUT[name]=true;else delete OUT[name]}});else keepLocal()}
+async function clearAll(){
+  const ids=Object.keys(T),outs=Object.keys(OUT);T={};OUT={};render();
+  if(viaServer){enqueue(()=>api('POST','api/clear',undefined,{'x-manager-pin':pinVal}));await wq;return}
+  if(db){ids.forEach(id=>enqueue(()=>db.doc('tickets/'+id).delete()));outs.forEach(n=>enqueue(()=>db.doc('out/'+slug(n)).delete()));await wq}
+  else keepLocal();
+}
+async function connect(){
+  const local=()=>{db=null;linkState='local';const v=lsGet(LKEY);
+    if(v&&v.T){T=v.T;OUT=v.OUT||{}}else{T={};demoService().forEach(t=>T[t.id]=t);keepLocal()}
+    if(C.feed==null)C.feed='steady';schedule();render()};
+  if(await tryServer())return;
+  if(!(window.claude&&window.claude.use))return local();
+  linkState='connecting';render();
+  let d=null;try{d=await window.claude.use('db')}catch(e){}
+  if(!d)return local();
+  db=d;if(C.feed==null)C.feed='off';schedule();
+  const timer=setTimeout(()=>{if(linkState==='connecting'){linkState='slow';render()}},10000);
+  db.collection('tickets').onSnapshot(snap=>{
+    const next={};snap.docs.forEach(doc=>{next[doc.id]=JSON.parse(JSON.stringify(doc.data()))});T=next;
+    if(!snap.metadata.fromCache){clearTimeout(timer);linkState='live'}renderRemote();
+  },()=>{clearTimeout(timer);linkState='lost';render()});
+  db.collection('out').onSnapshot(snap=>{const o={};snap.docs.forEach(doc=>{const v=doc.data();if(v&&v.out)o[v.name]=true});OUT=o;renderRemote()},()=>{});
+}
+
+// ---------- order building (demo feed) ----------
+function mkItem([n,s,ms]){
+  const m=[];ms.filter(x=>x.includes('|')).forEach(g=>m.push(pick(g.split('|'))));
+  const pool=ms.filter(x=>!x.includes('|'));const k=pool.length?r(Math.min(3,pool.length+1)):0;
+  for(let j=0;j<k;j++)m.push(pool.splice(r(pool.length),1)[0]);
+  return {n,s,q:Math.random()<.15?2:1,m,done:false,ran:false,x:false};
+}
+function mkOrder(at,items,extra){
+  const o={id:uid(),num:'#'+(1000+r(9000)),tt:'TT#'+(1+r(400)),dest:Math.random()<.2?'Takeaway':'Table '+(1+r(30)),srv:pick(SERVERS),at,
+    prio:false,note:'',hold:false,holdAt:null,heldMs:0,ts:{boh:null,foh:null,fx:null,dx:null},complete:false,doneAt:null,ord:[],items:{}};
+  items.forEach(x=>{const id='i'+uid().slice(0,6);o.items[id]=x;o.ord.push(id)});
+  return Object.assign(o,extra||{});
+}
+function newOrder(at){
+  let nf=Math.random()<.2?0:1+r(Math.random()<.7?3:5),nd=Math.random()<.15?0:1+r(4);if(!nf&&!nd)nd=1;
+  const items=[];for(let i=0;i<nf;i++)items.push(mkItem(pick(FOOD)));for(let i=0;i<nd;i++)items.push(mkItem(pick(DRINK)));
+  return mkOrder(at||now(),items,{note:Math.random()<.12?pick(NOTES):''});
+}
+// A large party: 22 food items and 9 drinks, with doubles and extras.
+function bigOrder(at,dest){
+  const names=['The Big Breakfast','The Big Breakfast','The Big Breakfast','The Breakfast','The Breakfast','Veggie Breakfast','Vegan Breakfast','Eggs on Toast','Breakfast Bap','Breakfast Bap','Breakfast Wrap','Smoked Salmon Bagel Plate','Banoffee Pie French Toast','Signature Mac & Cheese','Korean Crispy Chicken Burger','Scampi and Chips','Cheese and Beans Jacket Potato','Kids Omega 3 Fish Fingers','Kids Baked Chicken Strips',"Kids' Little Breakfast",'Kids Pancakes','Kids Mini Pizza','Latte','Latte','Cappuccino','Flat White','Americano','Pot of Tea','Hot Chocolate','Chai Latte','Mocha'];
+  const items=names.map(n=>MENU.find(m=>m[0]===n)).filter(Boolean).map(mkItem);
+  if(!items.length)MENU.slice(0,12).forEach(m=>items.push(mkItem(m)));
+  [0,8,22].forEach(i=>{if(items[i])items[i].q=2});
+  return mkOrder(at,items,{dest,note:'Birthday party · 2 high chairs'});
+}
+const its=t=>(t.ord||[]).map(id=>t.items[id]).filter(Boolean);
+const pairs=t=>(t.ord||[]).map(id=>[id,t.items[id]]).filter(p=>p[1]);
+function demoService(){
+  const n=now(),out=[];
+  for(let i=29;i>=0;i--){const o=newOrder(n-(i*30000+r(20000)));
+    if(i>17){its(o).forEach(x=>{if(x.s==='foh'){x.done=true;if(i>23)x.ran=true}});o.ts.foh=n-r(150000);if(i>23)o.ts.dx=n-r(60000)}
+    if(i>25){its(o).forEach(x=>{if(x.s==='boh')x.done=true});o.ts.boh=n-r(150000)}
+    if(!its(o).every(x=>x.ran))out.push(o)}
+  out.push(bigOrder(n-200000,'Table 14'));
+  const live=out.slice();live[4].prio=true;Object.assign(live[live.length-4],{hold:true,holdAt:n-50000});
+  // finished orders from earlier in the service, so the report has something to show
+  for(let i=0;i<25;i++){const at=n-(20+i*5+r(4))*60000,o=newOrder(at);
+    const hb=its(o).some(x=>x.s==='boh'),hf=its(o).some(x=>x.s==='foh'),tb=at+(3+r(8))*60000,tf=at+(1+r(3))*60000;
+    its(o).forEach(x=>{x.done=true;x.ran=true});
+    o.ts={boh:hb?tb:null,foh:hf?tf:null,fx:hb?tb+(20+r(100))*1000:null,dx:hf?tf+(15+r(60))*1000:null};
+    o.complete=true;o.doneAt=Math.max(o.ts.fx||0,o.ts.dx||0);out.push(o)}
+  return out;
+}
+
+// ---------- screen logic ----------
+const kind=side=>side==='boh'||side==='fx'?'boh':'foh';
+const isExpo=side=>side==='fx'||side==='dx';
+const shows=(x,side)=>x.s===kind(side)&&(isExpo(side)?x.done&&!x.ran:!x.done);
+const vis=x=>shows(x,C.station);
+const pending=(t,side)=>its(t).filter(x=>shows(x,side));
+const heldNow=t=>(t.heldMs||0)+(t.hold&&t.holdAt?now()-t.holdAt:0);
+const startOf=(t,side)=>isExpo(side)?((t.ts&&t.ts[kind(side)])||t.at):t.at;
+const ageOn=(t,side)=>isExpo(side)?now()-startOf(t,side):now()-t.at-heldNow(t);
+const age=t=>ageOn(t,C.station);
+const lim=()=>({boh:[C.slow,C.late],foh:[C.fslow,C.flate]}[C.station]||[C.rslow,C.rlate]);
+const NEWMS=20000; // tickets glow as NEW for their first 20 seconds on a screen
+const pct=t=>Math.min(100,age(t)/600/lim()[1]); // share of the way to "late"
+const state=t=>{if(t.hold&&!isExpo(C.station))return 'fresh';const a=age(t)/60000,[sl,la]=lim();return a>=la?'late':a>=sl?'slow':'fresh'};
+const openOrders=()=>Object.values(T).filter(t=>!t.complete);
+const doneOrders=()=>Object.values(T).filter(t=>t.complete);
+let find='';
+function matches(t){
+  const q=find.trim().toLowerCase();if(!q)return false;
+  if(/^\d+$/.test(q)){const tab=(t.dest.match(/\d+/)||[''])[0];const nums=[t.num.replace('#',''),t.tt.replace('TT#','')];
+    return tab===q||nums.some(x=>x===q)||(q.length>=3&&nums.some(x=>x.includes(q)))}
+  return t.dest.toLowerCase().includes(q)||t.srv.toLowerCase().includes(q)||(t.note||'').toLowerCase().includes(q);
+}
+function visible(){
+  return openOrders().filter(t=>pending(t,C.station).length).sort((a,b)=>
+    (find?matches(b)-matches(a):0)||(!!b.prio-!!a.prio)||(!!a.hold-!!b.hold)||(startOf(a,C.station)-startOf(b,C.station)));
+}
+function status(t,k){
+  const xs=its(t).filter(x=>x.s===k);if(!xs.length)return '';
+  const label=k==='boh'?'Food':'Drinks';
+  if(xs.every(x=>x.ran))return `<span class="flag other ok">${label}: ✓ delivered</span>`;
+  if(xs.every(x=>x.done))return `<span class="flag other ok">${label}: ready to run</span>`;
+  return `<span class="flag other">${label}: ${xs.filter(x=>!x.done).length} being made</span>`;
+}
+function speeds(st,n){
+  const d=t=>({boh:t.ts.boh-t.at-(t.heldMs||0),foh:t.ts.foh-t.at-(t.heldMs||0),fx:t.ts.fx-t.ts.boh,dx:t.ts.dx-t.ts.foh}[st]);
+  return Object.values(T).filter(t=>t.ts&&t.ts[st]&&(st==='fx'?t.ts.boh:st==='dx'?t.ts.foh:1)).sort((a,b)=>b.ts[st]-a.ts[st]).slice(0,n).map(d).filter(v=>v>0);
+}
+const avg=a=>a.length?fmt(a.reduce((x,y)=>x+y,0)/a.length):'--:--';
+const total=t=>t.doneAt-t.at-(t.heldMs||0);
+
+function modHtml(m){
+  let mm;
+  if(m[0]==='+')return `<li class="m-add">+ ${esc(m.slice(1))}</li>`;
+  if((mm=/^Add (.+)/.exec(m)))return `<li class="m-add">+ ${esc(mm[1])}</li>`;
+  if(/^Extra /.test(m))return `<li class="m-add">+ ${esc(m)}</li>`;
+  if(/^No /.test(m))return `<li class="m-no">${esc(m.toUpperCase())}</li>`;
+  return `<li class="m-opt">${esc(m)}</li>`;
+}
+
+// ---- colour themes (per screen) ----
+const CDEF={bg:'#0f1317',boh:'#2c63d6',foh:'#0d8c80',fx:'#8a5a2b',dx:'#b23f78',prio:'#7b2fd0',slow:'#e3a51a',late:'#e0453f',ready:'#2f9e5f','m-add':'#7ef0b4','m-no':'#ffa04a','m-opt':'#d3dbe3'};
+const CLABEL=[['boh','BOH screen'],['foh','FOH screen'],['fx','Food run screen'],['dx','Drinks run screen'],['slow','Slow ticket'],['late','Late ticket'],['ready','Bump button'],['prio','Priority ticket'],['m-no','NO removals'],['m-opt','Choices'],['bg','Background']];
+const PRESETS={default:{},
+  contrast:{bg:'#000000',boh:'#0050ff',foh:'#00a896',fx:'#c76b00',dx:'#e0006f',prio:'#a000ff',slow:'#ffd000',late:'#ff2020',ready:'#00c853','m-add':'#00ff88','m-no':'#ffb000','m-opt':'#ffffff'},
+  cb:{boh:'#0072b2',foh:'#009e73',fx:'#8c6d3f',dx:'#cc79a7',prio:'#7b2fd0',slow:'#f0e442',late:'#d55e00',ready:'#0072b2','m-add':'#56b4e9','m-no':'#e69f00','m-opt':'#ffffff'},
+  warm:{bg:'#17120e',boh:'#b4532a',foh:'#7d6a1e',fx:'#6b4a2b',dx:'#a8463a',prio:'#7a3fb0',slow:'#f2b134',late:'#d93a2f',ready:'#4f8a3c','m-add':'#b8e986','m-no':'#ffb36b','m-opt':'#efe4d6'}};
+const lum=h=>{const v=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(c=>c<=.03928?c/12.92:((c+.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2]};
+const ink=h=>lum(h)>.36?'#111111':'#ffffff';
+function applyTheme(){
+  const own=C.colors||{},c={...CDEF,...own},b=document.body.style;
+  ['boh','foh','fx','dx','slow','late','ready','prio','m-add','m-no','m-opt'].forEach(k=>b.setProperty('--'+k,c[k]));
+  if(own.bg){
+    const light=lum(c.bg)>.4;b.setProperty('--bg',c.bg);
+    [['--panel',90],['--panel2',84],['--line',72]].forEach(([p,n])=>b.setProperty(p,`color-mix(in srgb, ${c.bg} ${n}%, ${light?'#000':'#fff'})`));
+    b.setProperty('--fg',light?'#111111':'#eef2f6');b.setProperty('--muted',light?'#555f6b':'#8b97a4');
+  }else['--bg','--panel','--panel2','--line','--fg','--muted'].forEach(p=>b.removeProperty(p));
+  b.setProperty('--ink-side',ink(c[C.station]||c.boh));b.setProperty('--ink-on-slow',ink(c.slow));
+  b.setProperty('--ink-late',ink(c.late));b.setProperty('--ink-prio',ink(c.prio));b.setProperty('--ink-ready',ink(c.ready));
+}
+function buildColors(){
+  const c={...CDEF,...(C.colors||{})};
+  $('colors').innerHTML=CLABEL.map(([k,l])=>`<label for="c-${k}">${l}<input type="color" id="c-${k}" data-k="${k}" value="${c[k]}"></label>`).join('');
+  $('iTheme').value=C.theme||'default';
+}
+
+// ---------- render ----------
+let selId=null, prevIds=null, prevStation=null, onScreen=[], notBuilt=0;
+// Redraws are batched: a burst of changes (a rush, other screens bumping) costs one redraw per frame, not one per change.
+let rq=0;function render(){if(!rq)rq=(window.requestAnimationFrame||(f=>setTimeout(f,16)))(()=>{rq=0;draw()})}
+// Changes from other screens are grouped (at most ~3 redraws a second) and wait while a finger is on this screen,
+// so a rush on the other screens never makes this one stutter or swallow a tap.
+const REMOTE_GAP=350;let lastDraw=0,remoteT=0,pressing=false,remoteWaiting=false;
+function renderRemote(){
+  if(pressing){remoteWaiting=true;return}
+  if(rq||remoteT)return;
+  remoteT=setTimeout(()=>{remoteT=0;render()},Math.max(0,REMOTE_GAP-(now()-lastDraw)));
+}
+document.addEventListener('pointerdown',()=>{pressing=true},true);
+const releasePress=()=>{pressing=false;if(remoteWaiting){remoteWaiting=false;renderRemote()}};
+document.addEventListener('pointerup',releasePress,true);document.addEventListener('pointercancel',releasePress,true);
+function draw(){
+  lastDraw=now();
+  applyTheme();
+  document.body.dataset.side=C.station;document.body.classList.toggle('glove',!!C.glove);
+  document.documentElement.style.setProperty('--tk-size',C.size+'px');
+  const OPEN=openOrders(),list=visible(),ex=isExpo(C.station),other=kind(C.station)==='boh'?'foh':'boh';
+  if(!list.some(t=>t.id===selId))selId=list[0]?list[0].id:null;
+  const ids=new Set(list.map(t=>t.id));
+  if(prevIds&&prevStation===C.station&&[...ids].some(id=>!prevIds.has(id)))chime();
+  prevIds=ids;prevStation=C.station;
+
+  setHTML($('tabs'),SIDES.map(([id,nm,sub])=>{
+    const c=OPEN.filter(t=>pending(t,id).length).length;
+    return `<button class="tab" data-st="${id}" aria-pressed="${C.station===id}"><span>${nm}<small>${sub}</small></span><span class="c">${c}</span></button>`}).join(''));
+
+  // Long orders split into parts (1/3, 2/3, 3/3) that sit side by side in the next ticket slots.
+  const fs=C.size, budget=Math.max(($('rail').clientHeight||800)*0.6, fs*14);
+  const split=ps=>{const out=[[]];let h=fs*5.5;
+    ps.forEach(p=>{const x=p[1],ih=10+fs*1.3+x.m.length*fs*1.1;
+      if(out[out.length-1].length&&h+ih>budget){out.push([]);h=fs*4}
+      out[out.length-1].push(p);h+=ih});return out};
+  // Only build as many tickets as could possibly fit; the rest wait off screen without costing anything.
+  const cols=Math.max(1,Math.floor((($('rail').clientWidth||1200)+10)/(fs*12+10)));
+  const built=list.slice(0,Math.max(12,cols*6));notBuilt=list.length-built.length;
+  const blocks=[];
+  if(list.length)built.forEach((t,i)=>{
+    const ps=pairs(t).filter(p=>vis(p[1])),parts=split(ps);
+    const hasOut=ps.some(p=>OUT[p[1].n]);
+    const flags=(t.prio?'<span class="flag prio">Priority</span>':'')+(t.hold?'<span class="flag hold">On hold</span>':'')+
+      (hasOut?'<span class="flag out">Item out of stock</span>':'')+
+      (t.dest==='Takeaway'?'<span class="flag type">Takeaway</span>':'')+status(t,other);
+    // time-based parts (timer, bar, slow/late, NEW, position, selection) are applied afterwards, so the clock alone never rebuilds a ticket
+    const cls=`tk${t.prio?' prio':''}${t.hold?' held':''}${find?(matches(t)?' found':' dim'):''}`;
+    parts.forEach((pp,pi)=>{const last=pi===parts.length-1;
+      const foot=!last?'<div class="contnext">Continued in next ticket →</div>':
+        t.hold&&!ex?`<button class="bump fire" data-fire="${t.id}">Fire · start now</button>`:
+        `<button class="bump" data-bump="${t.id}">${ex?'Delivered · '+esc(t.dest):'Bump · '+SNAME[C.station]+' done'}</button>`;
+      blocks.push([t.id+'#'+pi,`<article class="${cls}" data-id="${t.id}" data-key="${t.id}#${pi}">
+      <header><span class="pos"></span><span class="dest">${esc(t.dest)}${ex?' · '+esc(t.tt):''}${parts.length>1?` <span class="cont">${pi+1}/${parts.length}</span>`:''}</span><span class="timer"></span>
+      <span class="meta">${esc(t.num)} ${esc(t.tt)} · ${esc(t.srv)}</span><span class="agebar"><i></i></span></header>
+      ${pi===0&&flags?`<div class="flags">${flags}</div>`:''}
+      ${pi===0&&t.note?`<div class="note">✎ ${esc(t.note)}</div>`:''}
+      <ul class="items">${pp.map(([iid,x])=>`<li class="it${x.x?' struck':''}${OUT[x.n]?' out':''}" data-item="${iid}">
+        <div class="row"><span class="q${x.q>1?' multi':''}">${x.q}</span><span class="nm">${esc(x.n)}</span>${OUT[x.n]?'<span class="outchip">OUT</span>':''}</div>
+        ${x.m.length?`<ul class="mods">${x.m.map(modHtml).join('')}</ul>`:''}
+      </li>`).join('')}</ul>
+      <footer>${foot}</footer>
+    </article>`])})});
+  if(blocks.length)reconcile($('rail'),blocks);
+  else{cache.clear();setHTML($('rail'),linkState==='connecting'?'<div class="empty">Connecting to the shared orders…</div>':
+    `<div class="empty">${EMPTY[C.station]}${!Object.keys(T).length&&canWrite?'<br><button class="go" data-demo="1">Load demo orders</button>':''}</div>`)}
+  // number, selection and timers for the tickets on screen
+  const order=[...new Set(blocks.map(b=>b[0].split('#')[0]))];
+  $('rail').querySelectorAll('.tk').forEach(el=>{const i=order.indexOf(el.dataset.id);const p=el.querySelector('.pos');const txt=i<9?String(i+1):'·';if(p.textContent!==txt)p.textContent=txt;
+    el.classList.toggle('sel',el.dataset.id===selId);liveUpdate(el,false)});
+
+  const tally={};
+  OPEN.forEach(t=>its(t).forEach(x=>{if(vis(x)&&!x.x)tally[x.n]=(tally[x.n]||0)+x.q}));
+  const rows=Object.entries(tally).sort((a,b)=>b[1]-a[1]);
+  $('adTitle').textContent={boh:'All day · BOH food',foh:'All day · FOH drinks',fx:'Waiting to run · food',dx:'Waiting to run · drinks'}[C.station];
+  setHTML($('ad'),rows.length?rows.map(([n,q])=>`<li class="${q>=4?'hot':''}${OUT[n]?' isout':''}"><b>${q}</b><span>${esc(n)}${OUT[n]?' · OUT':''}</span></li>`).join(''):`<li><span style="color:var(--muted)">${ex?'Nothing waiting':'Nothing to make'}</span></li>`);
+
+  const done=Object.values(T).filter(t=>t.complete),L=C.late*60000,Sl=C.slow*60000,openN=OPEN.length;
+  $('sOpen').textContent=openN;$('sMade').textContent=done.length;
+  $('sLate').textContent=done.filter(t=>total(t)>=L).length;$('sSlow').textContent=done.filter(t=>total(t)>=Sl&&total(t)<L).length;
+  // Average for this screen: make time on BOH/FOH, wait-on-pass time on the run screens
+  $('sAvg').textContent=avg(speeds(C.station,20));$('avgLbl').textContent=ex?'Avg wait':'Avg '+(C.station==='boh'?'food':'drinks');
+  const busy=openN<8?['q','Quiet']:openN<20?['b','Busy']:['s','Slammed'];
+  $('busy').className='pill busy-'+busy[0];$('busy').textContent=busy[1];
+  const lk={local:['','This screen only'],connecting:['','Linking screens…'],slow:['bad',viaServer?'Server closed · reconnecting…':'Waiting for connection'],live:['live',viaServer?'Screens linked · café server':'Screens linked · live'],lost:['bad','Link lost · reload page']}[linkState];
+  const waiting=outbox.length&&viaServer?(linkState==='live'?' · sending '+outbox.length:' · '+outbox.length+' change'+(outbox.length>1?'s':'')+' waiting'):'';
+  $('link').className='pill link '+lk[0];$('link').textContent=lk[1]+waiting+(canWrite?'':' · view only');
+  $('link').title=linkState==='slow'&&viaServer?'Tap to try reconnecting now':'';
+  $('feedLbl').textContent={off:'Off',steady:'Steady',rush:'Rush'}[C.feed||'off'];
+  $('bFeed').classList.toggle('on',C.feed==='rush');$('demo').hidden=!C.feed||C.feed==='off';
+  $('bBump').firstChild.textContent=ex?'Delivered':'Bump '+SNAME[C.station];
+  $('bSound').classList.toggle('on',sound);$('sndLbl').textContent=sound?'On':'Off';
+  fit();
+  updateLost();
+}
+// Keyed update of the ticket grid: unchanged tickets keep their exact element (so taps on them are never lost).
+const cache=new Map();
+function setHTML(el,html){if(el.__html!==html){el.__html=html;el.innerHTML=html}}
+function reconcile(rail,blocks){
+  if(rail.__html!==undefined){rail.__html=undefined;rail.innerHTML=''}
+  const keep=new Set();let prev=null;
+  for(const [key,html] of blocks){
+    let c=cache.get(key);
+    if(!c||c.html!==html){const tpl=document.createElement('template');tpl.innerHTML=html.trim();const el=tpl.content.firstElementChild;
+      liveUpdate(el,false);if(c&&c.el.parentNode)c.el.replaceWith(el);c={html,el};cache.set(key,c)}
+    keep.add(key);
+    const want=prev?prev.nextSibling:rail.firstChild;
+    if(c.el!==want)rail.insertBefore(c.el,want);
+    prev=c.el;
+  }
+  for(const [k,c] of cache)if(!keep.has(k)){c.el.remove();cache.delete(k)}
+  [...rail.children].forEach(n=>{if(!n.dataset||!n.dataset.key)n.remove()});
+}
+function liveUpdate(el,beep){
+  const t=T[el.dataset.id];if(!t)return;
+  const held=t.hold&&!isExpo(C.station),tm=el.querySelector('.timer'),txt=held?'HOLD':fmt(age(t));
+  if(tm.textContent!==txt)tm.textContent=txt;
+  el.querySelector('.agebar i').style.width=(held?0:pct(t))+'%';
+  el.classList.toggle('new',age(t)<NEWMS&&!t.hold);
+  const st=state(t);
+  if(!el.classList.contains(st)){const had=el.classList.contains('fresh')||el.classList.contains('slow');el.classList.remove('fresh','slow','late');el.classList.add(st);if(beep&&had&&st==='late')tone(220,.25)}
+}
+// Hide the first order that doesn't fully fit and every newer one; they come on as others are bumped.
+function fit(){
+  const rail=$('rail'),tks=[...rail.querySelectorAll('.tk')];
+  tks.forEach(el=>el.hidden=false);
+  const bottom=rail.getBoundingClientRect().bottom;
+  let cut=tks.findIndex(el=>el.getBoundingClientRect().bottom>bottom+1);
+  if(cut>=0){const id=tks[cut].dataset.id;cut=tks.findIndex(el=>el.dataset.id===id);
+    if(cut===0)cut=tks.findIndex(el=>el.dataset.id!==id); // the oldest order always shows
+    if(cut>0)tks.slice(cut).forEach(el=>el.hidden=true)}
+  const all=[...new Set(tks.map(el=>el.dataset.id))];onScreen=[...new Set(tks.filter(el=>!el.hidden).map(el=>el.dataset.id))];
+  const off=all.length-onScreen.length+notBuilt;
+  if(selId&&!onScreen.includes(selId)&&onScreen.length){selId=onScreen[0];tks.forEach(el=>el.classList.toggle('sel',el.dataset.id===selId))}
+  $('more').hidden=!off;$('more').textContent=`+${off} waiting off screen`;
+}
+addEventListener('resize',()=>render());
+document.fonts&&document.fonts.ready.then(()=>render());
+
+function tick(){
+  $('clock').textContent=hm(now());updateLost();
+  document.querySelectorAll('.tk:not([hidden])').forEach(el=>liveUpdate(el,true));
+}
+
+// ---------- actions ----------
+function flash(id){document.querySelectorAll(`.tk[data-id="${id}"]`).forEach(el=>{el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake')})}
+function bump(id){
+  const t=T[id];if(!t)return;const st=C.station,ex=isExpo(st);
+  if(t.hold&&!ex){toast('Fire this ticket before bumping it');flash(id);return}
+  const n=now(),p={items:{},ts:{[st]:n}};
+  pairs(t).forEach(([iid,x])=>{if(shows(x,st))p.items[iid]=ex?{ran:true}:{done:true}});
+  const after=merge(JSON.parse(JSON.stringify(t)),p);
+  const complete=its(after).every(x=>x.ran);
+  if(complete){p.complete=true;p.doneAt=n}
+  patch(id,p);
+  if(complete)toast(`${t.dest} ${t.num} complete in ${fmt(n-t.at-(t.heldMs||0))}`);
+  else toast(ex?`${t.dest} · ${kind(st)==='boh'?'food':'drinks'} delivered`:`${t.dest} · ${SNAME[st]} done → sent to ${kind(st)==='boh'?'Food run':'Drinks run'}`);
+}
+// Recall undoes this screen's bump on one order without touching the other screens' progress.
+const recallList=(limit=60)=>Object.values(T).filter(t=>t.ts&&t.ts[C.station]).sort((a,b)=>b.ts[C.station]-a.ts[C.station]).slice(0,limit);
+function recall(t){
+  t=t||recallList()[0];if(!t){toast('Nothing to recall on this screen');return}
+  const st=C.station,k=kind(st),ex=isExpo(st),p={items:{},ts:{[st]:null},complete:false,doneAt:null};
+  pairs(t).forEach(([iid,x])=>{if(x.s===k)p.items[iid]=ex?{ran:false}:{done:false,ran:false}});
+  if(!ex)p.ts[k==='boh'?'fx':'dx']=null;
+  patch(t.id,p);selId=t.id;toast(`Recalled ${t.dest} ${t.num}`);
+}
+function togglePrio(){const t=T[selId];if(!t)return;patch(t.id,{prio:!t.prio});toast(t.prio?`${t.dest} is now priority`:`${t.dest} back in line`)}
+function toggleHold(){const t=T[selId];if(!t)return;
+  if(t.hold){patch(t.id,{hold:false,holdAt:null,heldMs:(t.heldMs||0)+(now()-(t.holdAt||now()))});toast(`${t.dest} fired`)}
+  else{patch(t.id,{hold:true,holdAt:now()});toast(`${t.dest} on hold · timer paused`)}}
+function addOrder(){create([newOrder()])}
+function addBig(){const t=bigOrder(now(),'Table '+(1+r(30)));create([t]);toast(`Big order added: ${t.dest} (${t.ord.length} items)`)}
+function loadDemo(){create(demoService());toast('Demo orders loaded')}
+
+// ---- pop-up panels ----
+function modal(title,body,actions,wide){
+  $('mTitle').textContent=title;$('mBody').innerHTML=body;$('mdlg').classList.toggle('wide',!!wide);
+  const act=$('mAct');act.innerHTML='<span></span>';
+  (actions||[]).concat([{label:'Close',fn:closeModal}]).forEach(a=>{const b=document.createElement('button');b.type='button';b.textContent=a.label;if(a.cls)b.className=a.cls;b.onclick=a.fn;act.appendChild(b)});
+  $('mov').hidden=false;
+}
+function closeModal(){$('mov').hidden=true;pinKeys=null}
+// Recall panel: find the ticket (search / last 15 min / all today), check what was in it, then press Recall.
+// Two steps on purpose, so a stray tap in a rush never pulls back the wrong order.
+function openRecall(){
+  const st=C.station,k=kind(st);let q='',range='recent',picked=null;
+  modal(`Recall · ${SNAME[st]}`,`<div class="rtools">
+      <input id="rq" type="search" autocomplete="off" placeholder="Search table, ticket or tracker" aria-label="Search bumped tickets">
+      <div class="chips"><button type="button" class="chip on" data-range="recent">Last 15 min</button><button type="button" class="chip" data-range="all">All today</button></div>
+    </div><p id="rcount"></p><div class="rlist" id="rlist"></div>`,[],true);
+  const hit=t=>{const s=q.trim().toLowerCase();if(!s)return true;
+    if(/^\d+$/.test(s)){const tab=(t.dest.match(/\d+/)||[''])[0];return tab===s||t.num.replace('#','').includes(s)||t.tt.replace('TT#','').includes(s)}
+    return t.dest.toLowerCase().includes(s)||its(t).some(x=>x.n.toLowerCase().includes(s))};
+  const draw=()=>{
+    const rows=recallList(60).filter(t=>range==='all'||now()-t.ts[st]<15*60000).filter(hit);
+    if(picked&&!rows.some(t=>t.id===picked))picked=null;
+    $('rcount').textContent=rows.length?`${rows.length} ticket${rows.length>1?'s':''} bumped on this screen${range==='recent'?' in the last 15 minutes':' today'}, newest first. Tap one, then press Recall.`:'';
+    $('rlist').innerHTML=rows.length?rows.map(t=>{
+      const mine=its(t).filter(x=>x.s===k),when=t.ts[st],gone=t.complete||mine.every(x=>x.ran);
+      return `<div class="rcard${picked===t.id?' on':''}" role="button" tabindex="0" data-id="${t.id}">
+        <div class="rtop"><b class="rdest">${esc(t.dest)}</b><span class="rnum">${esc(t.num)} · ${esc(t.tt)}</span><span class="rago">${fmt(now()-when)} ago · ${hm(when)}</span></div>
+        <div class="ritems">${mine.map(x=>`${x.q} × ${esc(x.n)}${x.m.length?` <i>(${esc(x.m.join(', '))})</i>`:''}`).join(' · ')||'—'}</div>
+        <div class="rst">${t.complete?'<span class="flag other ok">Order complete</span>':status(t,'boh')+status(t,'foh')}${t.prio?'<span class="flag prio">Priority</span>':''}</div>
+        ${picked===t.id?`${gone?'<p class="rwarn">Already delivered. Recalling puts it back on this screen as not done.</p>':''}<button type="button" class="rgo" data-go="${t.id}">Recall to ${SNAME[st]}</button>`:''}
+      </div>`}).join('')
+      :`<p class="rnone">${q?'No bumped tickets match that search.':range==='recent'?'Nothing bumped on this screen in the last 15 minutes. Try <b>All today</b>.':'Nothing bumped on this screen yet.'}</p>`;
+  };
+  draw();
+  $('rq').addEventListener('input',e=>{q=e.target.value;draw()});
+  $('mBody').onclick=e=>{
+    const r=e.target.closest('[data-range]');if(r){range=r.dataset.range;$('mBody').querySelectorAll('[data-range]').forEach(c=>c.classList.toggle('on',c===r));draw();return}
+    const g=e.target.closest('[data-go]');if(g){const t=T[g.dataset.go];closeModal();if(t)recall(t);return}
+    const c=e.target.closest('[data-id]');if(c){picked=picked===c.dataset.id?null:c.dataset.id;draw()}
+  };
+  $('mBody').onkeydown=e=>{if(e.key==='Enter'&&e.target.matches('.rcard')){e.preventDefault();e.target.click()}};
+}
+// Manager PIN (café server only). Once unlocked, this screen stays unlocked for 5 minutes.
+let pinVal='',pinUntil=0;
+const PIN_MINUTES=5;
+async function withPin(reason,then){
+  if(!viaServer)return then();
+  if(pinVal&&now()<pinUntil){pinUntil=now()+PIN_MINUTES*60000;return then()}
+  let st={set:true};try{st=await (await fetch('api/pin',{cache:'no-store'})).json()}catch(e){}
+  if(!st.set)return setPinFlow(then);
+  let v='';
+  const show=()=>{$('pinShow').textContent='•'.repeat(v.length)||' '};
+  const tryIt=async()=>{
+    try{const r=await fetch('api/pin/check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:v})});const j=await r.json().catch(()=>({}));
+      if(r.ok){pinVal=v;pinUntil=now()+PIN_MINUTES*60000;closeModal();then()}else{$('pinMsg').textContent=j.message||'Wrong PIN';v='';show()}}
+    catch(e){$('pinMsg').textContent="Can't reach the café server."}};
+  modal('Manager PIN',`<p>${esc(reason)}</p><div class="pinShow" id="pinShow"></div>
+    <div class="pinPad">${[1,2,3,4,5,6,7,8,9,'Clear',0,'⌫'].map(k=>`<button type="button" data-k="${k}">${k}</button>`).join('')}</div><p id="pinMsg" class="rwarn"></p>`,
+    [{label:'Unlock',cls:'pinOk',fn:tryIt}]);
+  show();
+  $('mBody').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;
+    if(k==='Clear')v='';else if(k==='⌫')v=v.slice(0,-1);else if(v.length<8)v+=k;$('pinMsg').textContent='';show()};
+  $('mBody').onkeydown=null;
+  pinKeys=e=>{if(/^\d$/.test(e.key)&&v.length<8){v+=e.key;show()}else if(e.key==='Backspace'){v=v.slice(0,-1);show()}else if(e.key==='Enter')tryIt()};
+}
+let pinKeys=null;
+function setPinFlow(then){
+  pinKeys=null;
+  modal('Set a manager PIN',`<p>No manager PIN has been set yet. Choose 4 to 8 numbers. On every screen it protects Setup, Out of stock, Clear service and the menu editor.</p>
+    <label for="np1">New PIN<input id="np1" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></label>
+    <label for="np2">Type it again<input id="np2" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></label><p id="pinMsg" class="rwarn"></p>`,
+    [{label:'Save PIN',cls:'pinOk',fn:async()=>{const a=$('np1').value,b=$('np2').value;
+      if(!/^\d{4,8}$/.test(a)){$('pinMsg').textContent='Use 4 to 8 numbers.';return}
+      if(a!==b){$('pinMsg').textContent="The two PINs don't match.";return}
+      try{const r=await fetch('api/pin/set',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:a})});const j=await r.json().catch(()=>({}));
+        if(!r.ok){$('pinMsg').textContent=j.message||'Could not save the PIN.';return}
+        pinVal=a;pinUntil=now()+PIN_MINUTES*60000;closeModal();toast('Manager PIN set');then()}
+      catch(e){$('pinMsg').textContent="Can't reach the café server."}}}]);
+  setTimeout(()=>$('np1').focus(),50);
+}
+function openOut(){
+  const sec=(label,list)=>`<h3>${label}</h3><div class="togs">${list.map(m=>`<button type="button" class="tog${OUT[m[0]]?' on':''}" data-n="${MENU.indexOf(m)}">${esc(m[0])}</button>`).join('')}</div>`;
+  modal('Out of stock',`<p>Tap an item to mark it out. Every open ticket with it shows OUT, on every linked screen. Tap again when it is back.</p>${sec('Food',FOOD)}${sec('Drinks',DRINK)}`,[],true);
+  $('mBody').onclick=e=>{const b=e.target.closest('[data-n]');if(!b)return;const n=MENU[+b.dataset.n][0],on=!OUT[n];setOut(n,on);b.classList.toggle('on',on);toast(on?`${n} marked out of stock`:`${n} back in stock`)};
+}
+function openRemake(){
+  const t=T[selId];if(!t){toast('Select a ticket first');return}
+  let reason=REASONS[0];
+  modal(`Remake · ${t.dest} ${t.num}`,`<p>Pick what needs making again and why. The remake goes to the front of the right screen as a purple priority ticket.</p>
+    <div class="picks">${pairs(t).map(([iid,x])=>`<label class="pick" for="rm-${iid}"><input type="checkbox" id="rm-${iid}" value="${iid}"><span>${x.q} × ${esc(x.n)}</span><em>${x.s==='boh'?'Food':'Drink'}</em></label>`).join('')}</div>
+    <h3>Reason</h3><div class="chips">${REASONS.map((z,i)=>`<button type="button" class="chip${i?'':' on'}" data-z="${i}">${z}</button>`).join('')}</div>`,
+    [{label:'Send remake',cls:'',fn:()=>{
+      const chosen=[...$('mBody').querySelectorAll('input:checked')].map(i=>i.value);
+      if(!chosen.length){toast('Tick at least one item to remake');return}
+      const items=chosen.map(iid=>{const x=JSON.parse(JSON.stringify(t.items[iid]));return Object.assign(x,{done:false,ran:false,x:false})});
+      create([mkOrder(now(),items,{dest:t.dest,tt:t.tt,num:t.num+'-R',srv:t.srv,prio:true,note:'REMAKE · '+reason})]);
+      closeModal();toast(`Remake sent for ${t.dest}`)}}]);
+  $('mBody').onclick=e=>{const b=e.target.closest('[data-z]');if(!b)return;reason=REASONS[+b.dataset.z];$('mBody').querySelectorAll('[data-z]').forEach(x=>x.classList.toggle('on',x===b))};
+}
+function openReport(){
+  const all=Object.values(T),done=doneOrders(),L=C.late*60000,Sl=C.slow*60000;
+  const late=done.filter(t=>total(t)>=L).length,slow=done.filter(t=>total(t)>=Sl&&total(t)<L).length;
+  const onTime=done.length?Math.round((done.length-slow-late)/done.length*100)+'%':'--';
+  const cnt={};all.forEach(t=>its(t).forEach(x=>cnt[x.n]=(cnt[x.n]||0)+x.q));
+  const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  const B={};all.forEach(t=>{const k=Math.floor(t.at/900000);B[k]=(B[k]||0)+1});
+  const bk=Object.entries(B).sort((a,b)=>b[1]-a[1])[0];
+  const tile=(v,l,c)=>`<div class="tile ${c||''}"><b>${v}</b><span>${l}</span></div>`;
+  const first=all.length?Math.min(...all.map(t=>t.at)):now();
+  modal(`Service report · ${hm(first)}–${hm(now())}`,`
+    <div class="tiles">${tile(done.length,'Orders complete')}${tile(onTime,'On time','good')}${tile(slow,'Slow','warn')}${tile(late,'Late','bad')}${tile(avg(done.map(total)),'Avg order time')}${tile(openOrders().length,'Still open')}</div>
+    <h3>Average time at each screen</h3>
+    <div class="tiles">${tile(avg(speeds('boh',1000)),'BOH · make food')}${tile(avg(speeds('foh',1000)),'FOH · make drinks')}${tile(avg(speeds('fx',1000)),'Food wait on pass')}${tile(avg(speeds('dx',1000)),'Drinks wait on pass')}</div>
+    <h3>Busiest 15 minutes</h3><p style="color:var(--fg);font-size:18px">${bk?`${hm(+bk[0]*900000)}–${hm((+bk[0]+1)*900000)} · <b>${bk[1]} orders</b>`:'No orders yet'}</p>
+    <h3>Top sellers</h3><ol class="rep">${top.map(([n,q])=>`<li><b>${q}</b> ${esc(n)}</li>`).join('')||'<li>No orders yet</li>'}</ol>
+    <h3>Out of stock now</h3><p style="color:var(--fg)">${Object.keys(OUT).map(esc).join(', ')||'Nothing'}</p>
+    <p>Slow and late use the kitchen times in Setup (${C.slow} and ${C.late} min). Take a screenshot to share it with your manager.</p>`,[],true);
+  $('mBody').onclick=null;
+}
+function openFind(){$('findBox').hidden=false;$('iFind').focus();$('iFind').select()}
+function closeFind(){find='';$('iFind').value='';$('findBox').hidden=true;render()}
+
+// ---- sound: a long, loud BEEEEEP for every new order (each screen a slightly different pitch) ----
+let audio=null,sound=false,master=null;
+const BEEP={boh:1000,foh:1250,fx:800,dx:1500},BEEP_SECONDS=1.5,BEEP_VOLUME=0.45;
+// Full-volume output through a limiter, so the beep is as loud as the device allows without crackling.
+function out(){if(!master){const lim=audio.createDynamicsCompressor();lim.threshold.value=-3;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=.001;lim.release.value=.1;
+  master=audio.createGain();master.gain.value=1;master.connect(lim);lim.connect(audio.destination)}return master}
+function tone(f,d,at,vol){if(!sound||!audio)return;try{const o=audio.createOscillator(),g=audio.createGain(),s=at||audio.currentTime,v=vol==null?BEEP_VOLUME:vol;
+  o.type='square';o.frequency.value=f;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(v,s+.01);g.gain.setValueAtTime(v,s+d-.03);g.gain.linearRampToValueAtTime(0,s+d);
+  o.connect(g);g.connect(out());o.start(s);o.stop(s+d+.02)}catch(e){}}
+function chime(){if(!sound||!audio)return;tone(BEEP[C.station]||1000,BEEP_SECONDS)}
+
+// ---- demo feed (only on screens where it is switched on) ----
+let feedT=null;
+function schedule(){clearTimeout(feedT);if(!C.feed||C.feed==='off')return;
+  const mean=C.feed==='rush'?7000:28000;feedT=setTimeout(()=>{if(canWrite)addOrder();schedule()},mean*(.4+Math.random()*1.2))}
+
+let toastT;function toast(m){const el=$('toast');el.textContent=m;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>el.hidden=true,2200)}
+function setSide(s){C.station=s;selId=null;saveC();render()}
+function move(d){const n=onScreen.length;if(!n)return;const i=onScreen.indexOf(selId);selId=onScreen[((i<0?0:i)+d+n)%n];render()}
+
+// ---------- events ----------
+$('link').addEventListener('click',reconnectNow);$('bLostRetry').onclick=reconnectNow;$('link').style.cursor='pointer';
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-st]');if(b)setSide(b.dataset.st)});
+let swipedAt=0;
+$('rail').addEventListener('click',e=>{
+  if(now()-swipedAt<400)return;
+  if(e.target.closest('[data-demo]')){loadDemo();return}
+  const fb=e.target.closest('[data-fire]');if(fb){selId=fb.dataset.fire;toggleHold();return}
+  const b=e.target.closest('[data-bump]');if(b){bump(b.dataset.bump);return}
+  const tk=e.target.closest('.tk');if(!tk)return;const t=T[tk.dataset.id];selId=tk.dataset.id;
+  const li=e.target.closest('[data-item]');
+  if(li&&t){const x=t.items[li.dataset.item];patch(t.id,{items:{[li.dataset.item]:{x:!x.x}}});return}
+  render();
+});
+// swipe a ticket right to bump it
+let sw=null;
+const partsOf=id=>[...document.querySelectorAll(`.tk[data-id="${id}"]`)];
+$('rail').addEventListener('pointerdown',e=>{if(!C.swipe||e.button>0||e.target.closest('button'))return;const tk=e.target.closest('.tk');if(tk)sw={id:tk.dataset.id,x:e.clientX,y:e.clientY,dx:0}});
+addEventListener('pointermove',e=>{if(!sw)return;sw.dx=e.clientX-sw.x;
+  if(Math.abs(e.clientY-sw.y)>60&&sw.dx<40){partsOf(sw.id).forEach(el=>{el.style.transform='';el.style.opacity=''});sw=null;return}
+  if(sw.dx>12)partsOf(sw.id).forEach(el=>{const d=Math.min(sw.dx,220);el.style.transform=`translateX(${d}px)`;el.style.opacity=String(1-d/440)})});
+const endSwipe=()=>{if(!sw)return;const s=sw;sw=null;partsOf(s.id).forEach(el=>{el.style.transform='';el.style.opacity=''});if(s.dx>110){swipedAt=now();bump(s.id)}};
+addEventListener('pointerup',endSwipe);addEventListener('pointercancel',()=>{if(sw){partsOf(sw.id).forEach(el=>{el.style.transform='';el.style.opacity=''});sw=null}});
+
+$('bBump').onclick=()=>{if(selId)bump(selId)};
+$('bPrev').onclick=()=>move(-1);$('bNext').onclick=()=>move(1);
+$('bRecall').onclick=openRecall;$('bPrio').onclick=togglePrio;$('bHold').onclick=toggleHold;
+$('bRemake').onclick=openRemake;$('bFind').onclick=()=>$('findBox').hidden?openFind():closeFind();
+$('bOut').onclick=()=>withPin('Marking items out of stock needs a manager.',openOut);$('bReport').onclick=openReport;
+$('iFind').addEventListener('input',e=>{find=e.target.value;render()});
+$('bFindX').onclick=closeFind;
+$('bFeed').onclick=()=>{C.feed={off:'steady',steady:'rush',rush:'off'}[C.feed||'off'];saveC();render();schedule();
+  toast('Demo feed: '+C.feed+(db&&C.feed!=='off'?' · turn it on for one screen only':''))};
+$('bAdd').onclick=addOrder;$('bBig').onclick=addBig;
+$('bAD').onclick=()=>$('main').classList.toggle('show-ad');
+$('bSound').onclick=()=>{try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(e){}
+  sound=!sound;render();chime()};
+$('bFull').onclick=()=>{const d=document;try{const p=d.fullscreenElement?d.exitFullscreen():d.documentElement.requestFullscreen();p&&p.catch&&p.catch(()=>toast('Full screen is not available here'))}catch(e){toast('Full screen is not available here')}};
+$('bSet').onclick=()=>withPin('Setup is for managers.',openSetup);
+function openSetup(){
+  $('aMenu').hidden=!viaServer;
+  $('iSlow').value=C.slow;$('iLate').value=C.late;$('iFSlow').value=C.fslow;$('iFLate').value=C.flate;$('iRSlow').value=C.rslow;$('iRLate').value=C.rlate;
+  $('iSize').value=C.size;$('iGlove').checked=!!C.glove;$('iSwipe').checked=!!C.swipe;buildColors();$('bReset').textContent='Clear service';
+  $('linkNote').textContent=viaServer?('Screens are linked through the café server. On each screen open: '+((serverInfo&&serverInfo.addresses.length)?serverInfo.addresses.map(a=>'http://'+a+':'+serverInfo.port).join(' or '):location.origin)+'. Turn the demo feed on for one screen only.'):db?'Screens are linked: every screen that opens this page shares the same orders live. Turn the demo feed on for one screen only.':'This screen is not linked, so orders are kept on this device only.';
+  $('ov').hidden=false}
+$('dlg').addEventListener('submit',e=>{e.preventDefault();
+  const pr=(a,b,da,dbv)=>{const x=+$(a).value||da,y=+$(b).value||dbv;return [Math.min(x,y),Math.max(x,y)]};
+  [C.slow,C.late]=pr('iSlow','iLate',5,10);[C.fslow,C.flate]=pr('iFSlow','iFLate',2,4);[C.rslow,C.rlate]=pr('iRSlow','iRLate',1,2);
+  C.size=+$('iSize').value;C.glove=$('iGlove').checked;C.swipe=$('iSwipe').checked;$('ov').hidden=true;saveC();render()});
+$('ov').addEventListener('click',e=>{if(e.target.id==='ov')$('ov').hidden=true});
+$('mov').addEventListener('click',e=>{if(e.target.id==='mov')closeModal()});
+$('colors').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;
+  C.colors={...(C.colors||{}),[k]:e.target.value};C.theme='custom';$('iTheme').value='custom';saveC();render()});
+$('iTheme').addEventListener('change',e=>{const p=e.target.value;if(!PRESETS[p])return;C.colors={...PRESETS[p]};C.theme=p;buildColors();saveC();render()});
+$('bResetCol').onclick=()=>{C.colors={};C.theme='default';buildColors();saveC();render();toast('Colours reset')};
+$('bDemo').onclick=()=>{$('ov').hidden=true;loadDemo()};
+$('bReset').onclick=e=>{const b=e.currentTarget;
+  if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent=db?'Tap again · clears every linked screen':'Tap again to clear all';setTimeout(()=>{b.dataset.arm='';b.textContent='Clear service'},3500);return}
+  b.dataset.arm='';$('ov').hidden=true;clearAll().then(()=>toast('Service cleared'))};
+document.addEventListener('keydown',e=>{
+  if(pinKeys&&!$('mov').hidden){e.preventDefault();pinKeys(e);return}
+  if(e.key==='Escape'){$('ov').hidden=true;closeModal();if(!$('findBox').hidden)closeFind();return}
+  if(!$('ov').hidden||!$('mov').hidden||!$('lost').hidden||e.target.matches('input,select,textarea'))return;
+  const k=e.key.toLowerCase();
+  if(/^[1-9]$/.test(k)){const id=onScreen[+k-1];if(id){selId=id;render()}}
+  else if(k==='enter'||k===' '){e.preventDefault();$('bBump').click()}
+  else if(k==='tab'){e.preventDefault();const ids=SIDES.map(x=>x[0]);setSide(ids[(ids.indexOf(C.station)+(e.shiftKey?ids.length-1:1))%ids.length])}
+  else if(k==='arrowright'||k==='arrowdown'){e.preventDefault();move(1)}
+  else if(k==='arrowleft'||k==='arrowup'){e.preventDefault();move(-1)}
+  else if(k==='r')recall();else if(k==='p')togglePrio();else if(k==='h')toggleHold();else if(k==='m')openRemake();
+  else if(k==='f'||k==='/'){e.preventDefault();openFind()}else if(k==='o')withPin('Marking items out of stock needs a manager.',openOut);else if(k==='n')addOrder();else if(k==='b')addBig();
+});
+document.addEventListener('pointerdown',()=>{try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{})}catch(e){}},{once:true});
+
+render();tick();setInterval(tick,1000);connect();
+})();
+</script>
+
+</body>
+
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "cafe-kitchen-display",
+  "version": "1.0.0",
+  "description": "Kitchen display for a busy café: BOH, FOH, Food run and Drinks run screens linked over the local network.",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js --open"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
